@@ -1,0 +1,20 @@
+services:
+  tagout-runner:
+    build: .
+    image: tagout-runner:phase1
+    container_name: tagout-runner
+    restart: unless-stopped
+    environment:
+      # Set in a .env next to this file on the Optiplex (never committed).
+      # OPENCODE_SERVER_PASSWORD is read by `opencode serve`.
+      - OPENCODE_SERVER_PASSWORD=${OPENCODE_SERVER_PASSWORD:-}
+    volumes:
+      - tagout-repos:/home/tagout/tagout/repos
+      - tagout-sessions:/home/tagout/.local/share/opencode
+    # Phase 1: no published ports. TagOut reaches the runner over
+    # Tailscale SSH (docker exec / rsync) from the Mac.
+    # `opencode serve` port wiring comes in Phase 2.
+
+volumes:
+  tagout-repos:
+  tagout-sessions:

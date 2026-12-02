@@ -1,0 +1,23 @@
+# Xcode
+DerivedData/
+*.xcuserdata/
+*.xcworkspace/xcuserdata/
+build/
+
+# Swift
+.swiftpm/
+
+# macOS
+.DS_Store
+
+# Secrets — never commit
+.env
+.env.*
+*.pem
+*.key
+
+# TagOut local
+tagout-local/
+
+# SPM
+.build/
