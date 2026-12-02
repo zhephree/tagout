@@ -52,11 +52,44 @@ final class RepoStore: ObservableObject {
     }
   }
 
+  /// Manual trigger (Settings/test) + didWake path share this.
+  func runTagIn() {
+    guard !isWorking else { return }
+    let repos = allowlist
+    guard !repos.isEmpty else {
+      aggregate = "Local (no repos allowlisted)"
+      return
+    }
+    isWorking = true
+    aggregate = "Syncing back…"
+    let host = runnerHost
+    Task.detached { [repos, host] in
+      let results = await SyncEngine.shared.tagInAll(repos: repos, host: host)
+      await MainActor.run { [weak self] in self?.finishTagIn(results: results) }
+    }
+  }
+
   func markAwake() {
-    // Phase 3 owns the pull. For Phase 2, wake just parks the badge back
-    // to Local and keeps last per-repo rows visible for inspection.
-    if aggregate.hasPrefix("Tagged out") || aggregate.hasPrefix("Tagging") {
-      aggregate = "Local (tag-in is manual in Phase 2)"
+    // Wake pulls back remote work when a runner is configured; with local
+    // staging only there is nothing remote to fetch.
+    let needsPull = rows.contains { $0.state == .taggedOut }
+    if !runnerHost.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, needsPull {
+      runTagIn()
+    } else if aggregate.hasPrefix("Tagged out") || aggregate.hasPrefix("Tagging") {
+      aggregate = "Local (tag-in needs the runner)"
+    }
+  }
+
+  private func finishTagIn(results: [TagOutResult]) {
+    rows = results.map { Row(repoPath: $0.repoPath, state: $0.state, detail: $0.detail) }
+    let attention = results.filter { $0.state == .error }.count
+    aggregate = attention > 0 ? "Attention (\(attention))" : "Clear"
+    isWorking = false
+    for r in results { SleepWakeLogger.shared.log("\(r.repoPath): \(r.state.rawValue) — \(r.detail)") }
+    if attention > 0 {
+      Notify.send("TagOut needs you", "\(attention) repo(s) need conflict resolution")
+    } else {
+      Notify.send("TagOut clear", "remote changes synced back, local edits intact")
     }
   }
 
@@ -67,6 +100,9 @@ final class RepoStore: ObservableObject {
     aggregate = errors > 0 ? "Attention (\(errors) error)" : tagged > 0 ? "Tagged out (\(tagged))" : "Local"
     isWorking = false
     SleepWakeLogger.shared.log("tagOut finished: \(tagged) tagged, \(errors) errors")
+    if errors > 0 {
+      Notify.send("TagOut handoff issue", "\(errors) repo(s) failed to tag out — see status")
+    }
     for r in results { SleepWakeLogger.shared.log("\(r.repoPath): \(r.state.rawValue) — \(r.detail)") }
   }
 }

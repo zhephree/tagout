@@ -57,7 +57,30 @@ struct TagOutApp: App {
         break
       }
     }
+    // Headless test hook for the local-wins engine (no server needed):
+    //   TagOut --apply-patch <patchfile> --repo <dir>
+    let args = CommandLine.arguments
+    if let i = args.firstIndex(of: "--apply-patch"),
+       i + 1 < args.count,
+       let j = args.firstIndex(of: "--repo"), j + 1 < args.count
+    {
+      let patchURL = URL(fileURLWithPath: args[i + 1])
+      let repo = args[j + 1]
+      Task.detached {
+        do {
+          let patch = try Data(contentsOf: patchURL)
+          let r = try PatchEngine.applyLocalWins(repoPath: repo, patch: patch)
+          print("[TagOut] apply-test: \(r.outcome.rawValue) — \(r.detail)")
+          if !r.conflictedPaths.isEmpty { print("[TagOut] conflicted: \(r.conflictedPaths.joined(separator: ", "))") }
+        } catch {
+          print("[TagOut] apply-test ERROR: \(error.localizedDescription)")
+        }
+        NSApplication.shared.terminate(nil)
+      }
+      return
+    }
     SleepWakeLogger.shared.start()
+    Notify.request()
     print("[TagOut] ready - status window should open; menu icon may hide under the notch")
   }
 }
