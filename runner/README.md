@@ -1,0 +1,75 @@
+# TagOut runner — Optiplex setup runbook
+
+Warm container, tailnet-only, no published ports. v1 drives everything
+over Tailscale SSH (`opencode` CLI on the runner) — no `opencode serve`
+HTTP, no password to manage.
+
+## 0. What you need
+
+- Optiplex reachable over your LAN/exit node, Debian, SSH access.
+- A Tailscale auth key (admin console -> Settings -> Keys -> Generate,
+  reusable, no expiry or 90-day) OR willingness to approve `tailscale up`
+  interactively in a browser.
+
+## 1. Base install (on the Optiplex, over SSH)
+
+```sh
+# from your Mac: copy + run
+scp -r runner <user>@<optiplex-lan-ip>:/tmp/tagout-runner
+ssh <user>@<optiplex-lan-ip>
+sudo /tmp/tagout-runner/setup-optiplex.sh
+```
+
+## 2. Join the tailnet (on the Optiplex)
+
+```sh
+sudo tailscale up --authkey=tskey-auth-XXX   # headless, preferred
+# or: sudo tailscale up                      # prints a URL, approve it
+tailscale status                             # note its MagicDNS name
+```
+
+From your Mac: `tailscale status | grep -i optiplex` — both nodes must
+see each other. From here on use the MagicDNS name, never the LAN IP.
+
+## 3. Deploy the runner (on the Optiplex)
+
+```sh
+sudo mkdir -p /opt/tagout && sudo chown $USER /opt/tagout
+cp -r /tmp/tagout-runner /opt/tagout/runner
+cd /opt/tagout/runner
+docker build -t tagout-runner:phase1 .
+sudo cp tagout-runner.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now tagout-runner
+docker ps --filter name=tagout-runner
+```
+
+## 4. Smoke test (from your Mac, over the tailnet)
+
+```sh
+ssh <magicdns> "docker exec tagout-runner opencode --version"
+# expect: 2.4.3 — must match your Mac (opencode --version)
+```
+
+## 5. First handoff rehearsal (manual, proves the whole path)
+
+On your Mac, in a test repo with an active session:
+
+```sh
+SESH=<session-id>   # from: opencode session list --format json
+opencode session export $SESH > /tmp/handoff.json
+scp /tmp/handoff.json <magicdns>:/tmp/
+ssh <magicdns> "mkdir -p ~/tagout/repos/<repo> && <copy workdir over> && \
+  docker exec -w /home/tagout/tagout/repos/<repo> tagout-runner \
+  opencode session import /tmp/handoff.json"
+```
+
+Then resume on the runner and confirm it continues the turn. TagOut
+automates exactly this in Phase 2/3 once the smoke test passes.
+
+## Notes
+
+- `docker-compose.yml` publishes nothing; SSH is the only way in.
+- Provider keys live on the runner (env or `~/.config/opencode`), never
+  rsynced from the Mac. `.env` files are denied by the sync profile.
+- `opencode serve` HTTP + password is a future option, not v1.
