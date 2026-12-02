@@ -4,9 +4,12 @@ services:
     image: tagout-runner:phase1
     container_name: tagout-runner
     restart: unless-stopped
-    # v1: no env, no published ports. Everything runs over Tailscale SSH
-    # (opencode CLI in the container). Provider keys live on the runner;
-    # `opencode serve` HTTP is a future option, not v1.
+    # v1: no published ports. Everything runs over Tailscale SSH
+    # (opencode CLI in the container). Provider keys live on the runner
+    # in /home/tagout/.tagout-runner-env (never committed); `opencode
+    # serve` HTTP is a future option, not v1.
+    env_file:
+      - /home/tagout/.tagout-runner-env
     volumes:
       - tagout-repos:/home/tagout/tagout/repos
       - tagout-sessions:/home/tagout/.local/share/opencode

@@ -51,6 +51,25 @@ ssh <magicdns> "docker exec tagout-runner opencode --version"
 # expect: 2.4.3 — must match your Mac (opencode --version)
 ```
 
+## 4b. Model auth (once per credential rotation)
+
+The Mac keeps its live credential in the macOS keychain ("OpenCode Safe
+Storage") — copying `auth.json` alone ships a stale pointer, and the
+runner fails with "API key has expired". Provision credentials IN the
+container, never by copying the file:
+
+```sh
+# on mediabox, as yourself:
+sudo -u tagout -i
+sg docker -c "docker exec -it -u tagout tagout-runner opencode auth login opencode-go"
+# paste a fresh key from https://opencode.ai/console/account#api-keys
+```
+
+Verify: `docker exec -u tagout tagout-runner opencode auth list`
+should show the integration as stored. Optional env override lives in
+`/home/tagout/.tagout-runner-env` (600, wired via compose `env_file`,
+never committed).
+
 ## 5. First handoff rehearsal (manual, proves the whole path)
 
 On your Mac, in a test repo with an active session:
