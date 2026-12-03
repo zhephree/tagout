@@ -79,14 +79,20 @@ actor SyncEngine {
     host: String
   ) async -> TagOutResult {
     let basename = (repoPath as NSString).lastPathComponent
+    let (session, snapshot, diff, untracked): (HarnessSession, Data, Data, String)
     do {
       let sessions = try await adapter.sessions(in: repoPath)
       let active = sessions.filter { $0.liveness == .active }
-      guard let session = active.first else {
+      guard let first = active.first else {
         return TagOutResult(repoPath: repoPath, state: .skippedIdle, detail: "no active sessions")
       }
-      let snapshot = try await adapter.exportSession(id: session.id, in: repoPath)
-      let (diff, untracked) = try captureWorkspace(repoPath: repoPath)
+      session = first
+      snapshot = try await adapter.exportSession(id: session.id, in: repoPath)
+      (diff, untracked) = try captureWorkspace(repoPath: repoPath)
+    } catch {
+      return TagOutResult(repoPath: repoPath, state: .error, detail: "local-capture: \(error.localizedDescription)")
+    }
+    do {
       if host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
         let url = try stageLocally(repoPath: repoPath, sessionData: snapshot, diff: diff, untracked: untracked)
         return TagOutResult(
@@ -95,25 +101,19 @@ actor SyncEngine {
           detail: "staged locally (\(session.id), \(snapshot.count + diff.count) bytes): \(url.path)"
         )
       }
-      try pushViaRsync(repoPath: repoPath, host: host)
-      return TagOutResult(repoPath: repoPath, state: .taggedOut, detail: "pushed \(basename), session \(session.id)")
+      let remoteLog = try await triggerRemoteResume(
+        repoPath: repoPath, host: host, sessionId: session.id, snapshot: snapshot
+      )
+      return TagOutResult(
+        repoPath: repoPath,
+        state: .taggedOut,
+        detail: "pushed \(basename), resumed \(session.id) on runner (log: \(remoteLog))"
+      )
     } catch {
-      return TagOutResult(repoPath: repoPath, state: .error, detail: error.localizedDescription)
+      return TagOutResult(repoPath: repoPath, state: .error, detail: "remote-trigger: \(error.localizedDescription)")
     }
   }
 
-  private func pushViaRsync(repoPath: String, host: String) throws {
-    guard let rsync = which("rsync") else { throw ShellError.launchFailed("rsync not on PATH") }
-    guard let ssh = which("ssh") else { throw ShellError.launchFailed("ssh not on PATH") }
-    // Fail fast if the host is unreachable (10s), so we never eat the lid budget.
-    _ = try runShell(ssh, args: ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, "mkdir -p tagout/repos/\((repoPath as NSString).lastPathComponent)"], timeout: 15)
-    var args = ["-az", "--delete"]
-    for pattern in SyncProfile.excludes { args += ["--exclude", pattern] }
-    args += ["-e", "ssh -o BatchMode=yes -o ConnectTimeout=10"]
-    args += [repoPath.hasSuffix("/") ? repoPath : repoPath + "/"]
-    args += ["\(host):tagout/repos/\((repoPath as NSString).lastPathComponent)/"]
-    _ = try runShell(rsync, args: args, timeout: 15)
-  }
 
   /// Sequential queue across repos with a global 20s deadline (plan: queued, not parallel).
   func tagOutAll(

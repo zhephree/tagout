@@ -9,12 +9,12 @@ struct TagOutApp: App {
 
   var body: some Scene {
     // Status window: usable even when the notch eats the menu icon.
-    WindowGroup("TagOut") {
+    WindowGroup("TagOut", id: "status") {
       StatusView(store: store)
         .frame(minWidth: 420, minHeight: 280)
     }
     MenuBarExtra("TagOut: \(store.aggregate)", systemImage: "tag") {
-      StatusView(store: store)
+      MenuView(store: store)
       Divider()
       Button("Quit") { NSApplication.shared.terminate(nil) }
     }
@@ -37,6 +37,7 @@ struct TagOutApp: App {
             store.runnerHost = hostText.trimmingCharacters(in: .whitespaces)
           }
           Button("Tag out now") { store.runTagOut() }.disabled(store.isWorking)
+          Button("Tag in now") { store.runTagIn() }.disabled(store.isWorking)
         }
         Divider()
         Text("Bundle: com.zhephree.tagout — Phase 2: push only, tag-in is manual").font(.caption)
@@ -81,12 +82,56 @@ struct TagOutApp: App {
     }
     SleepWakeLogger.shared.start()
     Notify.request()
+    if let attrs = try? FileManager.default.attributesOfItem(atPath: Bundle.main.executablePath ?? ""),
+       let mtime = attrs[.modificationDate] as? Date {
+      print("[TagOut] binary built: \(ISO8601DateFormatter().string(from: mtime))")
+    }
     print("[TagOut] ready - status window should open; menu icon may hide under the notch")
+  }
+}
+
+struct MenuView: View {
+  @ObservedObject var store: RepoStore
+  @Environment(\.openWindow) private var openWindow
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text("TagOut — \(store.aggregate)").font(.headline)
+      if store.rows.isEmpty {
+        Text("No tag-out yet. Use the window to configure, then tag out.")
+          .foregroundStyle(.secondary)
+      } else {
+        ForEach(store.rows) { row in
+          VStack(alignment: .leading) {
+            Text("\((row.repoPath as NSString).lastPathComponent): \(row.state.rawValue)")
+            Text(row.detail).font(.caption).foregroundStyle(.secondary)
+          }
+        }
+      }
+      HStack {
+        Button(store.isWorking ? "Working…" : "Tag out now") { store.runTagOut() }
+          .disabled(store.isWorking)
+        Button("Tag in now") { store.runTagIn() }
+          .disabled(store.isWorking)
+        Button("Show window") {
+          NSApp.activate(ignoringOtherApps: true)
+          if NSApp.windows.contains(where: { $0.title == "TagOut" }) {
+            for w in NSApp.windows where w.title == "TagOut" { w.makeKeyAndOrderFront(nil) }
+          } else {
+            openWindow(id: "status")
+          }
+        }
+      }
+    }
+    .padding()
   }
 }
 
 struct StatusView: View {
   @ObservedObject var store: RepoStore
+  @Environment(\.openWindow) private var openWindow
+  @State private var allowlistText: String = ""
+  @State private var hostText: String = ""
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -102,9 +147,36 @@ struct StatusView: View {
           }
         }
       }
+      Divider()
+      Text("Config lives in UserDefaults (unbundled binary can't take keyboard):").font(.headline)
+      Text("allowlist: \(store.allowlist.joined(separator: ", "))").font(.system(.body, design: .monospaced))
+      Text("host: \(store.runnerHost.isEmpty ? "(empty — stages locally)" : store.runnerHost)").font(.system(.body, design: .monospaced))
+      Text("defaults write com.zhephree.tagout allowlist\ndefaults write com.zhephree.tagout runnerHost \"mediabox\"")
+        .font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
       HStack {
+        Button("Reload config") {
+          store.objectWillChange.send()
+          print("[TagOut] config reloaded")
+        }
         Button(store.isWorking ? "Working…" : "Tag out now") { store.runTagOut() }
           .disabled(store.isWorking)
+        Button("Tag in now") { store.runTagIn() }
+          .disabled(store.isWorking)
+        Button("Show window") {
+          for w in NSApp.windows {
+            print("[TagOut] window: title=\(w.title) visible=\(w.isVisible) frame=\(w.frame)")
+          }
+          NSApp.activate(ignoringOtherApps: true)
+          if NSApp.windows.contains(where: { $0.title == "TagOut" }) {
+            for w in NSApp.windows where w.title == "TagOut" {
+              w.makeKeyAndOrderFront(nil)
+              print("[TagOut] focused existing window")
+            }
+          } else {
+            openWindow(id: "status")
+            print("[TagOut] opened new window")
+          }
+        }
       }
     }
     .padding()

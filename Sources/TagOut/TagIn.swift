@@ -18,11 +18,26 @@ extension SyncEngine {
       return TagOutResult(repoPath: repoPath, state: .local, detail: "tag-in needs the runner; staged snapshot kept")
     }
     do {
-      let patch = try await fetchRemotePatch(repoPath: repoPath, host: trimmed)
+      let patch: Data
+      do {
+        patch = try await fetchRemotePatch(repoPath: repoPath, host: trimmed)
+      } catch {
+        throw ShellError.launchFailed("tagin-fetch: \(error.localizedDescription)")
+      }
       if patch.isEmpty {
         return TagOutResult(repoPath: repoPath, state: .local, detail: "remote made no changes — clear")
       }
-      let applied = try PatchEngine.applyLocalWins(repoPath: repoPath, patch: patch)
+      let base = (repoPath as NSString).lastPathComponent
+      PatchEngine.remoteFileFetcher = { [trimmed, base] rel in
+        (try? self.fetchRemoteFile(host: trimmed, base: base, rel: rel))
+      }
+      defer { PatchEngine.remoteFileFetcher = nil }
+      let applied: ApplyResult
+      do {
+        applied = try PatchEngine.applyLocalWins(repoPath: repoPath, patch: patch)
+      } catch {
+        throw ShellError.launchFailed("tagin-apply: \(error.localizedDescription)")
+      }
       switch applied.outcome {
       case .clean:
         return TagOutResult(repoPath: repoPath, state: .local, detail: "clear — \(applied.detail)")
@@ -37,12 +52,39 @@ extension SyncEngine {
     }
   }
 
+  /// Ask the RUNNER for `git diff HEAD` on its workdir. The base was
+  /// committed at tag-out, so this is clean by construction: .git
+  /// internals never appear, paths are already a/b-relative, and
+  /// untracked files show up via intent-to-add. No tar pipe, no
+  /// relativize step, no volume-boundary gymnastics.
   private func fetchRemotePatch(repoPath: String, host: String) async throws -> Data {
     guard let ssh = which("ssh") else { throw ShellError.launchFailed("ssh not on PATH") }
     let base = (repoPath as NSString).lastPathComponent
-    // Intent-to-add first so untracked remote files appear in the diff.
-    let script = "cd tagout/repos/\(base) && git add -A -N && git diff"
-    return try runShell(ssh, args: ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], timeout: 30)
+    let workdir = "\(SyncEngine.remoteRepos)/\(base)"
+    // Two separate calls: a bare && would split across the ssh boundary
+    // and run git diff on the HOST instead of in the container.
+    _ = try runShell(ssh, args: [
+      "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host,
+      "docker exec -u tagout -w \(workdir) tagout-runner git add -A -N",
+    ], timeout: 30)
+    let out = try runShell(ssh, args: [
+      "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host,
+      "docker exec -u tagout -w \(workdir) tagout-runner git diff HEAD --src-prefix=a/ --dst-prefix=b/ -- .",
+    ], timeout: 30)
+    print("[TagOut] fetch: runner diff bytes=\(out.count)")
+    return PatchEngine.stripExcludedHunks(out)
+  }
+
+  /// Cat one remote file to bytes (for conflict backups).
+  func fetchRemoteFile(host: String, base: String, rel: String) throws -> Data {
+    guard let ssh = which("ssh") else { throw ShellError.launchFailed("ssh not on PATH") }
+    guard !rel.contains("\"") && !rel.contains("'") else {
+      throw ShellError.launchFailed("path with quotes unsupported")
+    }
+    return try runShell(ssh, args: [
+      "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host,
+      "docker exec tagout-runner cat \(SyncEngine.remoteRepos)/\(base)/\(rel)",
+    ], timeout: 15)
   }
 
   /// Sequential tag-in across repos. No OS sleep budget on wake, but each
@@ -60,18 +102,31 @@ extension SyncEngine {
 // delivery becomes reliable with the signed Phase 4 bundle)
 
 enum Notify {
+  /// Raw SPM binaries have no .app bundle, and UNUserNotificationCenter
+  /// *crashes* (bundleProxyForCurrentProcess is nil) instead of failing
+  /// gracefully. Gate everything on a real bundle; log-only otherwise.
+  /// Phase 4 (proper Xcode .app target) removes this gate.
+  static var enabled: Bool {
+    Bundle.main.bundleURL.pathExtension == "app"
+  }
+
   static func request() {
+    guard enabled else {
+      print("[TagOut] notifications unavailable (unbundled binary) — log-only mode")
+      return
+    }
     UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
       print("[TagOut] notifications granted=\(granted)")
     }
   }
 
   static func send(_ title: String, _ body: String) {
+    print("[TagOut] notify: \(title) — \(body)")
+    guard enabled else { return }
     let content = UNMutableNotificationContent()
     content.title = title
     content.body = body
     let req = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
     UNUserNotificationCenter.current().add(req)
-    print("[TagOut] notify: \(title) — \(body)")
   }
 }

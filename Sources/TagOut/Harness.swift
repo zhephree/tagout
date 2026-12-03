@@ -56,13 +56,16 @@ enum ShellError: Error, LocalizedError {
   }
 }
 
-/// Run a binary synchronously with a timeout. Must be called off the main thread.
-func runShell(
+/// Run a binary synchronously, returning (stdout, exit code).
+/// Launch failures and timeouts throw; plain non-zero exits are DATA
+/// (e.g. `git diff --no-index` exits 1 when files differ — with the
+/// diff on stdout). Must be called off the main thread.
+func runShellStatus(
   _ executable: String,
   args: [String],
   cwd: String? = nil,
   timeout seconds: TimeInterval = 15
-) throws -> Data {
+) throws -> (data: Data, err: String, status: Int32) {
   // NOTE: stdout goes to a temp file, not a Pipe. A Pipe's ~64KB buffer
   // deadlocks children that write more than that (e.g. session export
   // at 800KB+) because we only read after exit. Files don't block.
@@ -91,9 +94,20 @@ func runShell(
   }
   try? outHandle.close()
   let out = (try? Data(contentsOf: tmp)) ?? Data()
-  if process.terminationStatus != 0 {
-    let err = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-    throw ShellError.nonZero(process.terminationStatus, err)
+  let err = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+  return (out, err, process.terminationStatus)
+}
+
+/// runShellStatus, but non-zero exits throw with stderr attached.
+func runShell(
+  _ executable: String,
+  args: [String],
+  cwd: String? = nil,
+  timeout seconds: TimeInterval = 15
+) throws -> Data {
+  let (out, err, status) = try runShellStatus(executable, args: args, cwd: cwd, timeout: seconds)
+  if status != 0 {
+    throw ShellError.nonZero(status, err)
   }
   return out
 }

@@ -7,6 +7,7 @@ ARG OPENCODE_VERSION=2.4.3
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     ripgrep \
+    procps \
     rsync \
     openssh-client \
     curl \
