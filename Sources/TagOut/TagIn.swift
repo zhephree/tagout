@@ -101,6 +101,20 @@ extension SyncEngine {
 // MARK: - Notifications (best effort: raw binary has no bundle record yet,
 // delivery becomes reliable with the signed Phase 4 bundle)
 
+/// Presents banners even when TagOut is the frontmost app. Without this,
+/// macOS silently files foreground notifications into Notification
+/// Center with no banner or sound — exactly the "test does nothing"
+/// symptom when clicking Send test with Settings focused.
+final class NotifDelegate: NSObject, UNUserNotificationCenterDelegate {
+  static let shared = NotifDelegate()
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    willPresent notification: UNNotification
+  ) async -> UNNotificationPresentationOptions {
+    [.banner, .sound, .list]
+  }
+}
+
 enum Notify {
   /// Raw SPM binaries have no .app bundle, and UNUserNotificationCenter
   /// *crashes* (bundleProxyForCurrentProcess is nil) instead of failing
@@ -111,6 +125,7 @@ enum Notify {
   }
 
   static func request() {
+    UNUserNotificationCenter.current().delegate = NotifDelegate.shared
     guard enabled else {
       print("[TagOut] notifications unavailable (unbundled binary) — log-only mode")
       return

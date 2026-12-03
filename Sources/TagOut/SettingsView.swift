@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UserNotifications
 
 // MARK: - Real settings window (Phase 4)
 // Agent apps (LSUIElement) have no app-menu Settings item, so this opens
@@ -13,6 +14,8 @@ struct SettingsView: View {
   @State private var testResult: String = ""
   @State private var testing = false
   @State private var logTail: String = ""
+  @State private var notifStatus: String = "unknown"
+  @State private var requesting = false
 
   var body: some View {
     Form {
@@ -57,6 +60,16 @@ struct SettingsView: View {
           Button("Reveal staged snapshots") { revealStaged() }
         }
       }
+      Section("Notifications") {
+        Text("Status: \(notifStatus)")
+        HStack {
+          Button(requesting ? "Requesting…" : "Request permission") { requestNotif() }
+            .disabled(requesting)
+          Button("Send test notification") { Notify.send("TagOut test", "If you see this, notifications work.") }
+        }
+        Text("TagOut notifies when a handed-off session finishes or needs you.")
+          .font(.caption).foregroundStyle(.secondary)
+      }
       HStack {
         Button("Save") { save() }.keyboardShortcut(.defaultAction)
         Spacer()
@@ -69,13 +82,39 @@ struct SettingsView: View {
       allowlistText = store.allowlist.joined(separator: "\n")
       hostText = store.runnerHost
       loadLog()
+      refreshNotifStatus()
     }
+
   }
 
   private var invalidPaths: [String] {
     allowlistText.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.filter {
       var isDir: ObjCBool = false
       return !FileManager.default.fileExists(atPath: $0, isDirectory: &isDir) || !isDir.boolValue
+    }
+  }
+
+  private func refreshNotifStatus() {
+    UNUserNotificationCenter.current().getNotificationSettings { s in
+      DispatchQueue.main.async {
+        switch s.authorizationStatus {
+        case .authorized: notifStatus = "authorized ✓"
+        case .denied: notifStatus = "denied (enable in System Settings → Notifications → TagOut)"
+        case .notDetermined: notifStatus = "not asked yet"
+        case .provisional: notifStatus = "provisional"
+        case .ephemeral: notifStatus = "ephemeral"
+        @unknown default: notifStatus = "unknown"
+        }
+      }
+    }
+  }
+
+  private func requestNotif() {
+    requesting = true
+    Notify.request()
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+      refreshNotifStatus()
+      requesting = false
     }
   }
 
