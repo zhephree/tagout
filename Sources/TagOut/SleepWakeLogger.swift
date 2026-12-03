@@ -1,5 +1,45 @@
 import AppKit
 import Foundation
+import IOKit.pwr_mgt
+
+/// Holds a power assertion across tag-out so macOS doesn't suspend us
+/// mid-push on lid close. willSleep alone buys almost nothing — without
+/// this, the process freezes ~1s after the lid shuts and the queue dies
+/// silently (no "tagOut finished" line, exactly what the first live
+/// lid test showed). Released when the queue finishes or after 25s,
+/// whichever comes first. Never blocks sleep indefinitely.
+enum SleepHold {
+  private static var id: IOPMAssertionID = 0
+  private static let lock = NSLock()
+
+  @discardableResult
+  static func take(reason: String) -> Bool {
+    lock.lock(); defer { lock.unlock() }
+    if id != 0 { return true }
+    var aid: IOPMAssertionID = 0
+    let r = IOPMAssertionCreateWithName(
+      kIOPMAssertionTypePreventSystemSleep as CFString,
+      UInt32(kIOPMAssertionLevelOn),
+      reason as CFString, &aid)
+    guard r == kIOReturnSuccess else {
+      print("[TagOut] sleep assertion DENIED (0x\(String(r, radix: 16))) — push races the lid")
+      return false
+    }
+    id = aid
+    print("[TagOut] sleep assertion held")
+    DispatchQueue.global().asyncAfter(deadline: .now() + 25) { release() }
+    return true
+  }
+
+  static func release() {
+    lock.lock(); defer { lock.unlock() }
+    if id != 0 {
+      IOPMAssertionRelease(id)
+      id = 0
+      print("[TagOut] sleep assertion released")
+    }
+  }
+}
 
 enum SleepWakeEvent: String {
   case launch, willSleep, didWake

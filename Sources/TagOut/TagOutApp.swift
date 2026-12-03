@@ -51,9 +51,14 @@ struct TagOutApp: App {
     SleepWakeLogger.shared.onEvent = { [weak store] event in
       switch event {
       case .willSleep:
-        Task { @MainActor in store?.runTagOut() }
+        // Deliberately NOT @MainActor: the main runloop may be shutting
+        // down. TagOutTrigger does everything off-main.
+        Task.detached { await TagOutTrigger.fire() }
       case .didWake:
-        Task { @MainActor in store?.markAwake() }
+        Task { @MainActor in
+          store?.adoptBackgroundResults()
+          store?.markAwake()
+        }
       case .launch:
         break
       }
@@ -97,6 +102,7 @@ struct MenuView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       Text("TagOut — \(store.aggregate)").font(.headline)
+        .onAppear { store.adoptBackgroundResults() }
       if store.rows.isEmpty {
         Text("No tag-out yet. Use the window to configure, then tag out.")
           .foregroundStyle(.secondary)

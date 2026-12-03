@@ -27,29 +27,35 @@ final class RepoStore: ObservableObject {
   }
 
   /// Manual trigger (Settings "Tag out now") + willSleep path share this.
+  /// Manual trigger (button). The lid path (willSleep) goes through
+  /// TagOutTrigger directly because the main runloop may already be
+  /// shutting down when the lid closes.
   func runTagOut() {
     guard !isWorking else { return }
-    let repos = allowlist
-    guard !repos.isEmpty else {
+    guard !allowlist.isEmpty else {
       aggregate = "Local (no repos allowlisted)"
       return
     }
     isWorking = true
     aggregate = "Tagging out…"
-    let host = runnerHost
-    Task.detached { [repos, host] in
-      let adapter: any HarnessAdapter
-      do {
-        adapter = try OpenCodeAdapter()
-      } catch {
-        await MainActor.run { [weak self] in
-          self?.finish(results: repos.map { TagOutResult(repoPath: $0, state: .error, detail: "no opencode: \(error.localizedDescription)") })
-        }
-        return
+    Task.detached {
+      await TagOutTrigger.fire()
+      await MainActor.run { [weak self] in
+        self?.finish(results: TagOutTrigger.load())
       }
-      let results = await SyncEngine.shared.tagOutAll(repos: repos, adapter: adapter, host: host)
-      await MainActor.run { [weak self] in self?.finish(results: results) }
     }
+  }
+
+  /// Pick up results from a lid-triggered run (fired while UI was idle).
+  func adoptBackgroundResults() {
+    guard !isWorking else {
+      SleepWakeLogger.shared.log("adopt skipped: push still running")
+      return
+    }
+    let results = TagOutTrigger.load()
+    guard !results.isEmpty else { return }
+    SleepWakeLogger.shared.log("adopting background tag-out: \(results.count) repo(s)")
+    finish(results: results)
   }
 
   /// Manual trigger (Settings/test) + didWake path share this.
@@ -94,6 +100,7 @@ final class RepoStore: ObservableObject {
   }
 
   private func finish(results: [TagOutResult]) {
+    SleepHold.release()
     rows = results.map { Row(repoPath: $0.repoPath, state: $0.state, detail: $0.detail) }
     let tagged = results.filter { $0.state == .taggedOut }.count
     let errors = results.filter { $0.state == .error }.count
