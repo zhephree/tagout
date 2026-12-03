@@ -135,9 +135,18 @@ enum Notify {
     }
   }
 
-  static func send(_ title: String, _ body: String) {
+  enum Kind { case finished, attention }
+
+  static func send(_ title: String, _ body: String, kind: Kind = .finished, force: Bool = false) {
     print("[TagOut] notify: \(title) — \(body)")
     guard enabled else { return }
+    if !force {
+      let d = UserDefaults(suiteName: "com.zhephree.tagout") ?? .standard
+      switch kind {
+      case .finished: guard d.object(forKey: "notifyOnFinish") as? Bool ?? true else { return }
+      case .attention: guard d.object(forKey: "notifyOnAttention") as? Bool ?? true else { return }
+      }
+    }
     let content = UNMutableNotificationContent()
     content.title = title
     content.body = body

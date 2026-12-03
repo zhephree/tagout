@@ -93,9 +93,9 @@ final class RepoStore: ObservableObject {
     isWorking = false
     for r in results { SleepWakeLogger.shared.log("\(r.repoPath): \(r.state.rawValue) — \(r.detail)") }
     if attention > 0 {
-      Notify.send("TagOut needs you", "\(attention) repo(s) need conflict resolution")
+      Notify.send("TagOut needs you", "\(attention) repo(s) need conflict resolution", kind: .attention)
     } else {
-      Notify.send("TagOut clear", "remote changes synced back, local edits intact")
+      Notify.send("TagOut clear", "remote changes synced back, local edits intact", kind: .finished)
     }
   }
 
@@ -108,7 +108,7 @@ final class RepoStore: ObservableObject {
     isWorking = false
     SleepWakeLogger.shared.log("tagOut finished: \(tagged) tagged, \(errors) errors")
     if errors > 0 {
-      Notify.send("TagOut handoff issue", "\(errors) repo(s) failed to tag out — see status")
+      Notify.send("TagOut handoff issue", "\(errors) repo(s) failed to tag out -- see status", kind: .attention)
     }
     for r in results { SleepWakeLogger.shared.log("\(r.repoPath): \(r.state.rawValue) — \(r.detail)") }
   }
