@@ -71,7 +71,6 @@ extension SyncEngine {
       "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host,
       "docker exec -u tagout -w \(workdir) tagout-runner git diff HEAD --src-prefix=a/ --dst-prefix=b/ -- .",
     ], timeout: 30)
-    print("[TagOut] fetch: runner diff bytes=\(out.count)")
     return PatchEngine.stripExcludedHunks(out)
   }
 

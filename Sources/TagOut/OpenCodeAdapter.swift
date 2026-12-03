@@ -44,6 +44,23 @@ struct OpenCodeAdapter: HarnessAdapter {
     }
   }
 
+  /// All sessions on this Mac (for repo suggestions), newest activity first.
+  /// Uses the global `api session.list` — NOT cwd-scoped like `session list`.
+  func allSessions() async throws -> [HarnessSession] {
+    let data = try runShell(opencodeBinary, args: ["api", "session.list"], timeout: 15)
+    struct Env: Decodable { var data: [OpenCodeSession]? }
+    let env = try JSONDecoder().decode(Env.self, from: data)
+    return (env.data ?? []).map { s in
+      HarnessSession(
+        id: s.id,
+        title: s.title ?? s.id,
+        directory: s.location?.directory ?? "",
+        liveness: s.outcome == nil ? .active : .done,
+        updated: s.time?.updated.map { Date(timeIntervalSince1970: Double($0) / 1000) }
+      )
+    }.filter { !$0.directory.isEmpty }
+  }
+
   func exportSession(id: String, in directory: String) async throws -> Data {
     // Export contends with a live turn and scales with transcript size
     // (pre-compaction sessions can exceed the default 15s). The global

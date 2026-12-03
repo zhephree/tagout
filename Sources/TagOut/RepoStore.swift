@@ -13,12 +13,44 @@ final class RepoStore: ObservableObject {
   @Published var aggregate: String = "Local"
   @Published var rows: [Row] = []
   @Published var isWorking = false
+  /// Mirrors the allowlist default so lists re-render on change.
+  /// Canonical read for the push path; single writer is setAllowlist.
+  @Published private(set) var watched: [String] = []
 
   private let defaults = UserDefaults(suiteName: "com.zhephree.tagout") ?? .standard
 
+  init() {
+    watched = Self.readAllowlist(defaults)
+  }
+
   var allowlist: [String] {
-    get { defaults.string(forKey: "allowlist")?.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } ?? [] }
-    set { defaults.set(newValue.joined(separator: "\n"), forKey: "allowlist") }
+    get { watched }
+    set { setAllowlist(newValue) }
+  }
+
+  func setAllowlist(_ paths: [String]) {
+    let clean = paths.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    var seen: [String] = []
+    for p in clean where !seen.contains(p) { seen.append(p) }
+    defaults.set(seen.joined(separator: "\n"), forKey: "allowlist")
+    watched = seen
+  }
+
+  func addWatched(_ path: String) {
+    setAllowlist(watched + [path])
+  }
+
+  func removeWatched(_ path: String) {
+    setAllowlist(watched.filter { $0 != path })
+  }
+
+  private static func readAllowlist(_ d: UserDefaults) -> [String] {
+    d.string(forKey: "allowlist")?.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } ?? []
+  }
+
+  func reloadFromDefaults() {
+    watched = Self.readAllowlist(defaults)
+    objectWillChange.send()
   }
 
   var runnerHost: String {

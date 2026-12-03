@@ -113,7 +113,19 @@ func runShell(
 }
 
 func which(_ name: String) -> String? {
-  (try? runShell("/usr/bin/which", args: [name], timeout: 5))
-    .flatMap { String(data: $0, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) }
-    .flatMap { $0.isEmpty ? nil : $0 }
+  if let hit = (try? runShell("/usr/bin/which", args: [name], timeout: 5))
+    .flatMap({ String(data: $0, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) })
+    .flatMap({ $0.isEmpty ? nil : $0 }) { return hit }
+  // GUI apps (Finder/LaunchAgent) get a skeletal PATH without Homebrew dirs,
+  // so fall back to well-known install locations before giving up.
+  let fm = FileManager.default
+  var dirs = ["/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin", "/usr/local/sbin", "/opt/local/bin"]
+  if let home = ProcessInfo.processInfo.environment["HOME"] {
+    dirs += [home + "/.local/bin", home + "/.cargo/bin", home + "/.magnitude/bin"]
+  }
+  for d in dirs {
+    let p = d + "/" + name
+    if fm.isExecutableFile(atPath: p) { return p }
+  }
+  return nil
 }

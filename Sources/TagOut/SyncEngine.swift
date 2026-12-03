@@ -4,7 +4,40 @@ import Foundation
 
 /// Shared rsync exclusion profile. Secrets are denied, never synced.
 enum SyncProfile {
-  static let excludes = [
+  /// Built-ins always apply; user customs append from defaults.
+  static var excludes: [String] {
+    builtins + customs
+  }
+
+  static func customPatterns() -> [String] { customs }
+
+  private static var customs: [String] {
+    let d = UserDefaults(suiteName: "com.zhephree.tagout") ?? .standard
+    return (d.string(forKey: "customExcludes") ?? "").split(separator: "\n")
+      .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+  }
+
+  static func setCustoms(_ patterns: [String]) {
+    let clean = patterns.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    var seen: [String] = []
+    for p in clean where !seen.contains(p) { seen.append(p) }
+    (UserDefaults(suiteName: "com.zhephree.tagout") ?? .standard)
+      .set(seen.joined(separator: "\n"), forKey: "customExcludes")
+  }
+
+  /// Lid budget, seconds. TagOutTrigger/tagOutAll abort past this so the
+  /// Mac always gets to sleep. v1 default 20, clamp 5...30.
+  static var lidBudget: TimeInterval {
+    let v = (UserDefaults(suiteName: "com.zhephree.tagout") ?? .standard).double(forKey: "lidBudgetSeconds")
+    if v <= 0 { return 20 }
+    return min(30, max(5, v))
+  }
+
+  static func setLidBudget(_ seconds: Double) {
+    (UserDefaults(suiteName: "com.zhephree.tagout") ?? .standard).set(seconds, forKey: "lidBudgetSeconds")
+  }
+
+  static let builtins = [
     ".git/",
     "node_modules/",
     ".next/",
@@ -30,9 +63,6 @@ struct TagOutResult: Sendable {
 
 actor SyncEngine {
   static let shared = SyncEngine()
-
-  /// Global lid-close budget: never hold sleep past this.
-  static let globalBudget: TimeInterval = 20
 
   private func appSupport() throws -> URL {
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -115,13 +145,13 @@ actor SyncEngine {
   }
 
 
-  /// Sequential queue across repos with a global 20s deadline (plan: queued, not parallel).
+  /// Sequential queue across repos with a global lid budget (plan: queued, not parallel).
   func tagOutAll(
     repos: [String],
     adapter: any HarnessAdapter,
     host: String
   ) async -> [TagOutResult] {
-    let deadline = Date().addingTimeInterval(Self.globalBudget)
+    let deadline = Date().addingTimeInterval(SyncProfile.lidBudget)
     var results: [TagOutResult] = []
     for repo in repos {
       if Date() > deadline {
