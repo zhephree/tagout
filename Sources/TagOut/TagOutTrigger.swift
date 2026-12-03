@@ -22,6 +22,10 @@ enum TagOutTrigger {
       .split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     let host = defaults.string(forKey: "runnerHost") ?? ""
     guard !repos.isEmpty else { return }
+    if let reason = BatteryGuard.skipReason() {
+      save([TagOutResult(repoPath: repos.joined(separator: ", "), state: .error, detail: reason)])
+      return
+    }
     let adapter: any HarnessAdapter
     do {
       adapter = try OpenCodeAdapter()
@@ -54,4 +58,25 @@ enum TagOutTrigger {
 
 extension Notification.Name {
   static let tagOutDidFinish = Notification.Name("com.zhephree.tagout.finished")
+}
+
+/// Don'"'"'t tag out on a dying battery: the runner keeps working but the
+/// wake-pull needs a Mac that actually wakes up. v1: hard 20% line, AC
+/// always passes. Best-effort parse; unknown state never blocks.
+enum BatteryGuard {
+  static func skipReason() -> String? {
+    guard let pmset = which("/usr/bin/pmset") else { return nil }
+    guard let out = try? runShell(pmset, args: ["-g", "batt"], timeout: 5),
+          let text = String(data: out, encoding: .utf8) else { return nil }
+    guard text.contains("discharging") else { return nil }
+    for line in text.split(separator: "\n") {
+      for tok in line.split(separator: ";") {
+        let t = String(tok).trimmingCharacters(in: .whitespaces)
+        if t.hasSuffix("%"), let n = Int(t.dropLast()), n < 20 {
+          return "battery guard: \(n)% and unplugged, staying local"
+        }
+      }
+    }
+    return nil
+  }
 }

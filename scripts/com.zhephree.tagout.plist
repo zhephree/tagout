@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.zhephree.tagout</string>
+  <key>ProgramArguments</key><array>
+    <string>/Applications/TagOut.app/Contents/MacOS/TagOut</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>/tmp/tagout.stdout.log</string>
+  <key>StandardErrorPath</key><string>/tmp/tagout.stderr.log</string>
+</dict>
+</plist>

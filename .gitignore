@@ -21,3 +21,8 @@ tagout-local/
 
 # SPM
 .build/
+
+# Build artifacts
+.build/
+TagOut.app/
+assets/TagOut.iconset/

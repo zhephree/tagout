@@ -4,8 +4,6 @@ import AppKit
 @main
 struct TagOutApp: App {
   @StateObject private var store = RepoStore()
-  @State private var allowlistText: String = ""
-  @State private var hostText: String = ""
 
   var body: some Scene {
     // Status window: usable even when the notch eats the menu icon.
@@ -19,31 +17,7 @@ struct TagOutApp: App {
       Button("Quit") { NSApplication.shared.terminate(nil) }
     }
     Settings {
-      Form {
-        Text("Repos (one path per line)").font(.headline)
-        TextEditor(text: $allowlistText)
-          .frame(height: 120)
-          .font(.system(.body, design: .monospaced))
-          .onAppear { allowlistText = store.allowlist.joined(separator: "\n") }
-        Text("Only allowlisted repos are handed off on lid close.").font(.caption).foregroundStyle(.secondary)
-        Text("Runner host (Tailscale)").font(.headline)
-        TextField("e.g. optiplex.tailnet.ts.net — empty stages locally", text: $hostText)
-          .textFieldStyle(.roundedBorder)
-          .onAppear { hostText = store.runnerHost }
-        Text("Empty host = snapshot staged to Application Support, no SSH. Remote resume needs the Optiplex on the tailnet.").font(.caption).foregroundStyle(.secondary)
-        HStack {
-          Button("Save") {
-            store.allowlist = allowlistText.split(separator: "\n").map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            store.runnerHost = hostText.trimmingCharacters(in: .whitespaces)
-          }
-          Button("Tag out now") { store.runTagOut() }.disabled(store.isWorking)
-          Button("Tag in now") { store.runTagIn() }.disabled(store.isWorking)
-        }
-        Divider()
-        Text("Bundle: com.zhephree.tagout — Phase 2: push only, tag-in is manual").font(.caption)
-      }
-      .padding()
-      .frame(width: 460)
+      SettingsView(store: store)
     }
   }
 
@@ -119,6 +93,7 @@ struct MenuView: View {
           .disabled(store.isWorking)
         Button("Tag in now") { store.runTagIn() }
           .disabled(store.isWorking)
+        SettingsLink { Text("Settings…") }
         Button("Show window") {
           NSApp.activate(ignoringOtherApps: true)
           if NSApp.windows.contains(where: { $0.title == "TagOut" }) {
@@ -136,8 +111,6 @@ struct MenuView: View {
 struct StatusView: View {
   @ObservedObject var store: RepoStore
   @Environment(\.openWindow) private var openWindow
-  @State private var allowlistText: String = ""
-  @State private var hostText: String = ""
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {

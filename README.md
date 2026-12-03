@@ -1,0 +1,49 @@
+# TagOut — lid-close handoff for OpenCode (and future harnesses)
+
+Shut the MacBook lid mid-turn and the agent keeps working on your home
+server over Tailscale. Open the lid and the work syncs back — local
+edits always win. The Mac sleeps normally; nothing is kept awake.
+
+Status: working end-to-end on one Mac + one Debian runner (see plan).
+Menu-bar app is Swift/SwiftUI, no Electron. Self-hosted, $0/month.
+
+## Quickstart
+
+Mac app (needs Xcode Command Line Tools + Tailscale):
+
+```sh
+./scripts/bundle.sh        # builds TagOut.app (ad-hoc signed)
+cp -r TagOut.app /Applications/
+cp scripts/com.zhephree.tagout.plist ~/Library/LaunchAgents/
+launchctl load ~/Library/LaunchAgents/com.zhephree.tagout.plist
+```
+
+Runner (Debian box on your tailnet, needs Docker + Tailscale):
+
+```sh
+# on the box: install, join tailnet, deploy, provision model auth
+sudo ./runner/setup-optiplex.sh && sudo tailscale up
+scp -r runner <box>:/opt/tagout/runner   # then build + systemd, see runner/README.md
+```
+
+Then: allowlist repos in the app, set the runner's MagicDNS host,
+start a turn, shut the lid.
+
+## How it works
+
+- **Tag-out** (lid close): `willSleep` → delta rsync over Tailscale SSH
+  → session export → remote resume, all under a power assertion inside
+  a ~20s budget. Local staging when no host is set.
+- **Tag-in** (lid open): pull the runner's `git diff`, apply with
+  local-wins (stash-free `--3way` merge, markers + backups on conflict).
+- **Tracking**: OpenCode v2 events via CLI (`session list/export`),
+  never process uptime. Multi-repo, queued one at a time.
+
+## Docs
+
+- `docs/brainstorms/tagout.md` — original design brief + name story
+- `docs/ADAPTERS.md` — harness-agnostic seam (Claude/Codex later)
+- `docs/NOTARIZATION.md` — signing path when this leaves your machines
+- `docs/UNINSTALL.md` — full removal
+- `runner/README.md` — runner runbook (setup, auth, rehearsal)
+- Plan: `~/.opencode/plan/2026-12-01-tagout-lid-handoff.md`
