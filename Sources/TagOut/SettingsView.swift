@@ -25,6 +25,17 @@ struct Lamp: View {
   }
 }
 
+/// VoiceOver announcement for async completions that land as plain Text.
+func announce(_ message: String) {
+  DispatchQueue.main.async {
+    NSAccessibility.post(
+      element: NSApp as Any,
+      notification: .announcementRequested,
+      userInfo: [.announcement: message]
+    )
+  }
+}
+
 struct SmallCaps: View {
   var text: String
   var body: some View {
@@ -153,6 +164,7 @@ struct GeneralPane: View {
   @State private var testResult = ""
   @State private var testing = false
   @State private var loginItem = false
+  @State private var knownHosts: [String] = []
 
   private var lamp: Color {
     if testing { return Console.warn }
@@ -189,6 +201,18 @@ struct GeneralPane: View {
                 .monospacedDigit()
             }
           }
+          if !knownHosts.filter({ $0 != hostText.trimmingCharacters(in: .whitespaces) }).isEmpty {
+            HStack {
+              Text("Previously tested:").font(.caption).foregroundStyle(Console.inkFaint)
+              ForEach(knownHosts.filter({ $0 != hostText.trimmingCharacters(in: .whitespaces) }), id: \.self) { h in
+                Button(h) { hostText = h }
+                  .font(.system(.caption, design: .monospaced)).foregroundStyle(Console.action)
+                  .buttonStyle(.plain)
+                  .help("Use \(h) as the runner host")
+                  .accessibilityLabel("Use \(h) as the runner host")
+              }
+            }
+          }
           Text("Your home server's Tailscale name (e.g. mediabox). Leave empty to stage locally without sending.")
             .font(.caption).foregroundStyle(Console.inkDim)
           Text("TagOut shells out over SSH — rsync deltas, session export/import, remote resume. No ports, no HTTP.")
@@ -206,6 +230,7 @@ struct GeneralPane: View {
           }
           Text("Power users: prefs live under `defaults read com.zhephree.tagout` (runnerHost, allowlist).")
             .font(.caption).foregroundStyle(Console.inkFaint).textSelection(.enabled)
+          .onAppear { knownHosts = storedHosts() }
         }
       }
       .padding()
@@ -222,8 +247,24 @@ struct GeneralPane: View {
         _ = try runShell(ssh, args: ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, "echo ok"], timeout: 15)
         ok = "reachable"
       } catch { ok = "failed: \(error.localizedDescription)" }
-      await MainActor.run { testResult = ok; testing = false }
+      await MainActor.run {
+        testResult = ok; testing = false
+        if ok == "reachable" { self.rememberHost(host) }
+        announce(ok == "reachable" ? "Runner \(host) reachable" : "Connection failed: \(ok)")
+      }
     }
+  }
+
+  private func storedHosts() -> [String] {
+    (UserDefaults(suiteName: "com.zhephree.tagout") ?? .standard).stringArray(forKey: "knownHosts") ?? []
+  }
+
+  private func rememberHost(_ host: String) {
+    var list = storedHosts().filter { $0 != host }
+    list.insert(host, at: 0)
+    list = Array(list.prefix(5))
+    (UserDefaults(suiteName: "com.zhephree.tagout") ?? .standard).set(list, forKey: "knownHosts")
+    knownHosts = list
   }
 
   private func checkLoginItem() {
@@ -293,6 +334,12 @@ struct ReposPane: View {
                 Text(path).font(.system(.caption, design: .monospaced)).foregroundStyle(Console.inkFaint)
               }
               Spacer()
+              Button { store.setWarm(path, on: !store.isWarm(path)) } label: {
+                Image(systemName: store.isWarm(path) ? "flame.fill" : "flame")
+                  .foregroundStyle(store.isWarm(path) ? Console.warn : Console.inkFaint)
+              }.buttonStyle(.plain)
+                .help(store.isWarm(path) ? "Stop keeping \(path) warm on the runner" : "Keep \(path) warm on the runner for the phone app")
+                .accessibilityLabel(store.isWarm(path) ? "Stop keeping \(path) warm" : "Keep \(path) warm on the runner")
               Button { pendingUnwatch = path } label: {
                 Image(systemName: "minus.circle")
               }.buttonStyle(.plain)
@@ -307,6 +354,8 @@ struct ReposPane: View {
             Spacer()
             Text("or drag folders here").foregroundStyle(Console.inkFaint).font(.caption)
           }
+          Text("Flame = keep warm: the runner dir stays ready for the phone app on every tag-out, even with no session running.")
+            .font(.caption).foregroundStyle(Console.inkFaint)
         }
         .onDrop(of: [.fileURL], isTargeted: $dropHighlight) { providers in
           _ = addDropped(providers)
@@ -433,7 +482,14 @@ struct ReposPane: View {
         found = []
       }
       let out = found
+      let note: String
+      if let e = await MainActor.run(body: { @MainActor in scanError }) {
+        note = "Scan failed: \(e)"
+      } else {
+        note = out.isEmpty ? "Scan done, no new sessions" : "Scan done, \(out.count) folder\(out.count == 1 ? "" : "s") suggested"
+      }
       await MainActor.run { suggestions = out; scanning = false }
+      announce(note)
     }
   }
 }
@@ -555,8 +611,16 @@ struct NotificationsPane: View {
             Lamp(color: notifStatus.hasPrefix("authorized") ? Console.ok : Console.warn)
             Text("Status: \(notifStatus)").font(.system(.body, design: .monospaced)).foregroundStyle(Console.ink)
             Spacer()
-            Button(requesting ? "Requesting…" : "Request permission") { requestNotif() }.disabled(requesting)
-            Button("Send test") { Notify.send("TagOut test", "If you see this, notifications work.", force: true) }
+            if notifStatus.hasPrefix("denied") {
+              Button("Open System Settings") { openNotifSettings() }.buttonStyle(.borderedProminent)
+              Button(requesting ? "Requesting…" : "Request permission") { requestNotif() }.disabled(requesting)
+            } else if notifStatus.hasPrefix("authorized") {
+              Button(requesting ? "Requesting…" : "Request permission") { requestNotif() }.disabled(requesting)
+              Button("Send test") { Notify.send("TagOut test", "If you see this, notifications work.", force: true) }.buttonStyle(.borderedProminent)
+            } else {
+              Button(requesting ? "Requesting…" : "Request permission") { requestNotif() }.disabled(requesting).buttonStyle(.borderedProminent)
+              Button("Send test") { Notify.send("TagOut test", "If you see this, notifications work.", force: true) }
+            }
           }
           .onAppear { refreshNotifStatus() }
         }
@@ -589,6 +653,12 @@ struct NotificationsPane: View {
     requesting = true
     Notify.request()
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { refreshNotifStatus(); requesting = false }
+  }
+
+  private func openNotifSettings() {
+    if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
+      NSWorkspace.shared.open(url)
+    }
   }
 }
 

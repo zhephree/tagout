@@ -33,23 +33,45 @@ extension SyncEngine {
       repoPath: repoPath, host: host, sessionId: sessionId, snapshot: snapshot) }
   }
 
+  /// Warm-only prepare: workdir delta + git base on the runner, no session
+  /// import or resume. Keeps a repo ready for the phone app.
+  /// Must be called off-main.
+  func prepareRemoteBase(repoPath: String, host: String) async throws {
+    try await step("warm-prepare") { [self] in
+      guard let rsync = which("rsync") else { throw ShellError.launchFailed("rsync not on PATH") }
+      guard let ssh = which("ssh") else { throw ShellError.launchFailed("ssh not on PATH") }
+      let base = (repoPath as NSString).lastPathComponent
+      let sshBase = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host]
+      _ = try runShell(ssh, args: sshBase + ["mkdir -p tagout/staging/\(base)"], timeout: 15)
+      _ = try runShell(rsync, args: [
+        "-az", "--delete",
+        "-e", "ssh -o BatchMode=yes -o ConnectTimeout=10",
+      ] + SyncProfile.excludes.flatMap { ["--exclude", $0] } + [
+        repoPath.hasSuffix("/") ? repoPath : repoPath + "/",
+        "\(host):tagout/staging/\(base)/",
+      ], timeout: 15)
+      _ = try runShell(ssh, args: sshBase + [
+        "docker exec tagout-runner mkdir -p \(Self.remoteRepos)/\(base) && docker cp tagout/staging/\(base)/. tagout-runner:\(Self.remoteRepos)/\(base)/ " +
+        "&& docker exec -u tagout -w \(Self.remoteRepos)/\(base) tagout-runner bash -c " +
+        "'git rev-parse --verify HEAD >/dev/null 2>&1 || git init -q -b tagout; " +
+        "git add -A; " +
+        "if [ -n \"$(git status --porcelain)\" ]; then " +
+        "git -c user.email=tagout@local -c user.name=tagout commit -qm tagout-base; else echo base-clean; fi; " +
+        "git rev-parse --verify HEAD'",
+      ], timeout: 30)
+    }
+  }
+
   private func triggerInner(
     repoPath: String, host: String, sessionId: String, snapshot: Data
   ) async throws -> String {
-    guard let rsync = which("rsync") else { throw ShellError.launchFailed("rsync not on PATH") }
     guard let ssh = which("ssh") else { throw ShellError.launchFailed("ssh not on PATH") }
+    guard let rsync = which("rsync") else { throw ShellError.launchFailed("rsync not on PATH") }
     let base = (repoPath as NSString).lastPathComponent
     let sshBase = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host]
 
-    // 1. Workdir delta to host staging.
-    _ = try runShell(ssh, args: sshBase + ["mkdir -p tagout/staging/\(base)"], timeout: 15)
-    _ = try runShell(rsync, args: [
-      "-az", "--delete",
-      "-e", "ssh -o BatchMode=yes -o ConnectTimeout=10",
-    ] + SyncProfile.excludes.flatMap { ["--exclude", $0] } + [
-      repoPath.hasSuffix("/") ? repoPath : repoPath + "/",
-      "\(host):tagout/staging/\(base)/",
-    ], timeout: 15)
+    // 1+3. Workdir delta to host staging, then into the container with a git base.
+    try await prepareRemoteBase(repoPath: repoPath, host: host)
 
     // 2. Snapshot JSON to host staging.
     let local = FileManager.default.temporaryDirectory.appendingPathComponent("tagout-\(sessionId).json")
@@ -60,21 +82,10 @@ extension SyncEngine {
       local.path, "\(host):tagout/staging/\(sessionId).json",
     ], timeout: 15)
 
-    // 3. Host staging -> container (docker cp crosses the volume boundary),
-    // then ensure a git base on the runner so tag-in can `git diff HEAD`
-    // (clean by construction: .git internals never appear in git diff).
-    // Identity is inline (-c) so no runner-side git config is needed.
-    // `|| true` tolerates the already-initialized case on re-tag.
+    // 3. Session JSON into the container for import.
     _ = try runShell(ssh, args: sshBase + [
-      "docker exec tagout-runner mkdir -p \(Self.remoteRepos)/\(base) && docker cp tagout/staging/\(base)/. tagout-runner:\(Self.remoteRepos)/\(base)/ " +
-      "&& docker cp tagout/staging/\(sessionId).json tagout-runner:/tmp/\(sessionId).json " +
-      "&& docker exec -u tagout -w \(Self.remoteRepos)/\(base) tagout-runner bash -c " +
-      "'git rev-parse --verify HEAD >/dev/null 2>&1 || git init -q -b tagout; " +
-      "git add -A; " +
-      "if [ -n \"$(git status --porcelain)\" ]; then " +
-      "git -c user.email=tagout@local -c user.name=tagout commit -qm tagout-base; else echo base-clean; fi; " +
-      "git rev-parse --verify HEAD'",
-    ], timeout: 30)
+      "docker cp tagout/staging/\(sessionId).json tagout-runner:/tmp/\(sessionId).json",
+    ], timeout: 15)
 
     // 4. Import (foreground — must succeed before resume).
     _ = try runShell(ssh, args: sshBase + [

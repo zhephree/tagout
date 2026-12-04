@@ -4,10 +4,9 @@ services:
     image: tagout-runner:phase1
     container_name: tagout-runner
     restart: unless-stopped
-    # v1: no published ports. Everything runs over Tailscale SSH
+    # Phase 1+2: no published ports. Everything runs over Tailscale SSH
     # (opencode CLI in the container). Provider keys live on the runner
-    # in /home/tagout/.tagout-runner-env (never committed); `opencode
-    # serve` HTTP is a future option, not v1.
+    # in /home/tagout/.tagout-runner-env (never committed).
     env_file:
       - /home/tagout/.tagout-runner-env
     volumes:
@@ -15,7 +14,25 @@ services:
       - tagout-sessions:/home/tagout/.local/share/opencode
     # Phase 1: no published ports. TagOut reaches the runner over
     # Tailscale SSH (docker exec / rsync) from the Mac.
-    # `opencode serve` port wiring comes in Phase 2.
+  tagout-serve:
+    # Phase 2: opencode serve for the phone app. Host network so it can
+    # bind the tailnet address; UFW (see provision-serve.sh) keeps 4096
+    # reachable on tailscale0 ONLY. No `ports:` — nothing on LAN/public.
+    # Shares the repos + sessions volumes, so the app sees the same
+    # projects and sessions as the CLI path.
+    build: .
+    image: tagout-runner:phase1
+    container_name: tagout-serve
+    restart: unless-stopped
+    network_mode: host
+    user: tagout
+    env_file:
+      - /home/tagout/.tagout-runner-env
+      - /home/tagout/.tagout-serve-env
+    volumes:
+      - tagout-repos:/home/tagout/tagout/repos
+      - tagout-sessions:/home/tagout/.local/share/opencode
+    command: ["opencode", "serve", "--hostname", "0.0.0.0", "--port", "4096"]
 
 volumes:
   tagout-repos:

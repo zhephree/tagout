@@ -1,8 +1,9 @@
 # TagOut runner — Optiplex setup runbook
 
 Warm container, tailnet-only, no published ports. v1 drives everything
-over Tailscale SSH (`opencode` CLI on the runner) — no `opencode serve`
-HTTP, no password to manage.
+over Tailscale SSH (`opencode` CLI on the runner). Phase 2 adds one
+more surface: `opencode serve` for the phone app, bound to the tailnet
+only (UFW keeps 4096 off the LAN and the internet).
 
 ## 0. What you need
 
@@ -88,7 +89,38 @@ automates exactly this in Phase 2/3 once the smoke test passes.
 
 ## Notes
 
-- `docker-compose.yml` publishes nothing; SSH is the only way in.
+- `docker-compose.yml` publishes nothing; SSH is the only shell in.
+  `tagout-serve` uses host networking but binds 0.0.0.0 behind UFW,
+  which only opens 4096 on `tailscale0`.
 - Provider keys live on the runner (env or `~/.config/opencode`), never
   rsynced from the Mac. `.env` files are denied by the sync profile.
-- `opencode serve` HTTP + password is a future option, not v1.
+- The serve password lives only in `/home/tagout/.tagout-serve-env`
+  (600) and your phone. Standalone `serve` can't `pair`, so the app
+  connects manually: URL + user `opencode` + that password.
+
+## 6. Phase 2: phone access (warm repos + OpenCode Mobile)
+
+Warm repos exist so a repo is ready before you need it: every tag-out
+prepares the runner dir even with no session running, and wake pulls it
+like any other tag-out. Mark repos warm in Settings (flame icon) —
+daily drivers only; a repo you rarely touch doesn't need to be warm.
+
+Setup (once):
+
+```sh
+# on mediabox, as the tagout user:
+cd /opt/tagout/runner && ./provision-serve.sh
+# prints the checks; password lives in ~/.tagout-serve-env
+```
+
+Phone (OpenCode Mobile, App Store / Play Store):
+
+1. Tailscale on, signed into your tailnet.
+2. Manual connection: `http://<mediabox>:4096`, user `opencode`,
+   password from `~/.tagout-serve-env`.
+3. Pick the repo project, start a session, work.
+
+Wake the Mac and tag-in pulls the phone's changes with the usual
+local-wins merge. Two rules: keep at least one repo warm so the dir
+exists, and tell the agent not to commit — tag-in diffs the working
+tree against HEAD, so committed work is invisible to the pull.

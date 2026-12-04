@@ -20,6 +20,8 @@ enum TagOutTrigger {
     let defaults = UserDefaults(suiteName: "com.zhephree.tagout") ?? .standard
     let repos = (defaults.string(forKey: "allowlist") ?? "")
       .split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    let warmRepos = (defaults.string(forKey: "warmRepos") ?? "")
+      .split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     let host = defaults.string(forKey: "runnerHost") ?? ""
     guard !repos.isEmpty else { return }
     if let reason = BatteryGuard.skipReason() {
@@ -33,7 +35,7 @@ enum TagOutTrigger {
       save([TagOutResult(repoPath: repos.joined(separator: ", "), state: .error, detail: "no opencode: \(error.localizedDescription)")])
       return
     }
-    let results = await SyncEngine.shared.tagOutAll(repos: repos, adapter: adapter, host: host)
+    let results = await SyncEngine.shared.tagOutAll(repos: repos, warm: warmRepos, adapter: adapter, host: host)
     save(results)
     NotificationCenter.default.post(name: .tagOutDidFinish, object: nil)
   }

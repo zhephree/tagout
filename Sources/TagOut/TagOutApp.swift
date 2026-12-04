@@ -74,23 +74,38 @@ struct MenuView: View {
   @Environment(\.openWindow) private var openWindow
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Text("TagOut — \(store.aggregate)").font(.headline)
-        .onAppear { store.adoptBackgroundResults() }
+    VStack(alignment: .leading, spacing: 10) {
+      HStack(spacing: 8) {
+        RoundedRectangle(cornerRadius: 2).fill(Color(red: 0xb5/255, green: 0x34/255, blue: 0x1f/255))
+          .frame(width: 10, height: 14)
+        Text("TAGOUT").font(.system(size: 11, weight: .semibold)).tracking(1.2)
+          .foregroundStyle(Console.inkDim)
+        Spacer()
+        Lamp(color: store.isWorking ? Console.warn : Console.ok)
+        Text(store.aggregate).font(.system(.caption, design: .monospaced))
+          .foregroundStyle(Console.inkFaint).monospacedDigit()
+      }
+      .onAppear { store.adoptBackgroundResults() }
       if store.rows.isEmpty {
         Text("No tag-out yet. Use the window to configure, then tag out.")
-          .foregroundStyle(.secondary)
+          .font(.caption).foregroundStyle(Console.inkDim)
       } else {
         ForEach(store.rows) { row in
-          VStack(alignment: .leading) {
-            Text("\((row.repoPath as NSString).lastPathComponent): \(row.state.rawValue)")
-            Text(row.detail).font(.caption).foregroundStyle(.secondary)
+          HStack(spacing: 8) {
+            Lamp(color: row.state == .error ? Console.bad : Console.ok)
+            VStack(alignment: .leading) {
+              Text("\((row.repoPath as NSString).lastPathComponent): \(row.state.rawValue)")
+                .foregroundStyle(Console.ink)
+              Text(row.detail).font(.caption).foregroundStyle(Console.inkDim)
+            }
           }
+          Divider().background(Console.seam)
         }
       }
       HStack {
         Button(store.isWorking ? "Working…" : "Tag out now") { store.runTagOut() }
           .disabled(store.isWorking)
+          .buttonStyle(.borderedProminent)
         Button("Tag in now") { store.runTagIn() }
           .disabled(store.isWorking)
         SettingsLink { Text("Settings…") }
@@ -105,6 +120,8 @@ struct MenuView: View {
       }
     }
     .padding()
+    .background(Console.ground)
+    .preferredColorScheme(.dark)
   }
 }
 
@@ -113,25 +130,39 @@ struct StatusView: View {
   @Environment(\.openWindow) private var openWindow
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Text("TagOut — \(store.aggregate)").font(.headline)
+    VStack(alignment: .leading, spacing: 10) {
+      HStack(spacing: 8) {
+        RoundedRectangle(cornerRadius: 2).fill(Color(red: 0xb5/255, green: 0x34/255, blue: 0x1f/255))
+          .frame(width: 10, height: 14)
+        Text("TAGOUT").font(.system(size: 11, weight: .semibold)).tracking(1.2)
+          .foregroundStyle(Console.inkDim)
+        Spacer()
+        Lamp(color: store.isWorking ? Console.warn : Console.ok)
+        Text(store.aggregate).font(.system(.caption, design: .monospaced))
+          .foregroundStyle(Console.inkFaint).monospacedDigit()
+      }
       if store.rows.isEmpty {
         Text("No tag-out yet. Add repos in Settings, then lid-close or Tag out now.")
-          .foregroundStyle(.secondary)
+          .font(.caption).foregroundStyle(Console.inkDim)
       } else {
         ForEach(store.rows) { row in
-          VStack(alignment: .leading) {
-            Text("\((row.repoPath as NSString).lastPathComponent): \(row.state.rawValue)")
-            Text(row.detail).font(.caption).foregroundStyle(.secondary)
+          HStack(spacing: 8) {
+            Lamp(color: row.state == .error ? Console.bad : Console.ok)
+            VStack(alignment: .leading) {
+              Text("\((row.repoPath as NSString).lastPathComponent): \(row.state.rawValue)")
+                .foregroundStyle(Console.ink)
+              Text(row.detail).font(.caption).foregroundStyle(Console.inkDim)
+            }
           }
+          Divider().background(Console.seam)
         }
       }
-      Divider()
-      Text("Config lives in UserDefaults (unbundled binary can't take keyboard):").font(.headline)
-      Text("allowlist: \(store.allowlist.joined(separator: ", "))").font(.system(.body, design: .monospaced))
-      Text("host: \(store.runnerHost.isEmpty ? "(empty — stages locally)" : store.runnerHost)").font(.system(.body, design: .monospaced))
+      Divider().background(Console.seam)
+      SmallCaps(text: "Config")
+      Text("allowlist: \(store.allowlist.joined(separator: ", "))").font(.system(.body, design: .monospaced)).foregroundStyle(Console.ink)
+      Text("host: \(store.runnerHost.isEmpty ? "(empty — stages locally)" : store.runnerHost)").font(.system(.body, design: .monospaced)).foregroundStyle(Console.ink)
       Text("defaults write com.zhephree.tagout allowlist\ndefaults write com.zhephree.tagout runnerHost \"mediabox\"")
-        .font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
+        .font(.system(.caption, design: .monospaced)).foregroundStyle(Console.inkFaint)
       HStack {
         Button("Reload config") {
           store.objectWillChange.send()
@@ -139,6 +170,7 @@ struct StatusView: View {
         }
         Button(store.isWorking ? "Working…" : "Tag out now") { store.runTagOut() }
           .disabled(store.isWorking)
+          .buttonStyle(.borderedProminent)
         Button("Tag in now") { store.runTagIn() }
           .disabled(store.isWorking)
         Button("Show window") {

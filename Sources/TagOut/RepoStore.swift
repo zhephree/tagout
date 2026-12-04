@@ -16,11 +16,15 @@ final class RepoStore: ObservableObject {
   /// Mirrors the allowlist default so lists re-render on change.
   /// Canonical read for the push path; single writer is setAllowlist.
   @Published private(set) var watched: [String] = []
+  /// Per-repo warm flag: warm repos get their runner dir prepared on every
+  /// tag-out even with no active session, so the phone app can pick them up.
+  @Published private(set) var warm: [String] = []
 
   private let defaults = UserDefaults(suiteName: "com.zhephree.tagout") ?? .standard
 
   init() {
     watched = Self.readAllowlist(defaults)
+    warm = Self.readWarm(defaults)
   }
 
   var allowlist: [String] {
@@ -42,6 +46,20 @@ final class RepoStore: ObservableObject {
 
   func removeWatched(_ path: String) {
     setAllowlist(watched.filter { $0 != path })
+    setWarm(path, on: false)
+  }
+
+  func isWarm(_ path: String) -> Bool { warm.contains(path) }
+
+  func setWarm(_ path: String, on: Bool) {
+    var list = warm.filter { $0 != path }
+    if on { list.append(path) }
+    defaults.set(list.joined(separator: "\n"), forKey: "warmRepos")
+    warm = list
+  }
+
+  private static func readWarm(_ d: UserDefaults) -> [String] {
+    d.string(forKey: "warmRepos")?.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } ?? []
   }
 
   private static func readAllowlist(_ d: UserDefaults) -> [String] {
@@ -50,6 +68,7 @@ final class RepoStore: ObservableObject {
 
   func reloadFromDefaults() {
     watched = Self.readAllowlist(defaults)
+    warm = Self.readWarm(defaults)
     objectWillChange.send()
   }
 

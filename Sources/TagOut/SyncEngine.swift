@@ -103,10 +103,13 @@ actor SyncEngine {
   }
 
   /// Push one repo. Returns final per-repo state. Must be called off-main.
+  /// Warm repos with no active session still get their runner dir prepared
+  /// (no import, no resume) so the phone app can pick them up.
   func tagOutRepo(
     repoPath: String,
     adapter: any HarnessAdapter,
-    host: String
+    host: String,
+    warm: Bool = false
   ) async -> TagOutResult {
     let basename = (repoPath as NSString).lastPathComponent
     let (session, snapshot, diff, untracked): (HarnessSession, Data, Data, String)
@@ -114,6 +117,14 @@ actor SyncEngine {
       let sessions = try await adapter.sessions(in: repoPath)
       let active = sessions.filter { $0.liveness == .active }
       guard let first = active.first else {
+        if warm {
+          do {
+            try await prepareRemoteBase(repoPath: repoPath, host: host)
+            return TagOutResult(repoPath: repoPath, state: .taggedOut, detail: "warmed, no active session — runner ready for phone")
+          } catch {
+            return TagOutResult(repoPath: repoPath, state: .error, detail: "warm-prepare: \(error.localizedDescription)")
+          }
+        }
         return TagOutResult(repoPath: repoPath, state: .skippedIdle, detail: "no active sessions")
       }
       session = first
@@ -148,6 +159,7 @@ actor SyncEngine {
   /// Sequential queue across repos with a global lid budget (plan: queued, not parallel).
   func tagOutAll(
     repos: [String],
+    warm: [String] = [],
     adapter: any HarnessAdapter,
     host: String
   ) async -> [TagOutResult] {
@@ -158,7 +170,7 @@ actor SyncEngine {
         results.append(TagOutResult(repoPath: repo, state: .error, detail: "skipped: lid budget exhausted"))
         continue
       }
-      results.append(await tagOutRepo(repoPath: repo, adapter: adapter, host: host))
+      results.append(await tagOutRepo(repoPath: repo, adapter: adapter, host: host, warm: warm.contains(repo)))
     }
     return results
   }
