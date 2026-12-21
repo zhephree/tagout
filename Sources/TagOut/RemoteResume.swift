@@ -37,7 +37,7 @@ extension SyncEngine {
   /// import or resume. Keeps a repo ready for the phone app.
   /// Must be called off-main.
   func prepareRemoteBase(repoPath: String, host: String) async throws {
-    try await step("warm-prepare") { [self] in
+    try await step("warm-prepare") {
       guard let rsync = which("rsync") else { throw ShellError.launchFailed("rsync not on PATH") }
       guard let ssh = which("ssh") else { throw ShellError.launchFailed("ssh not on PATH") }
       let base = (repoPath as NSString).lastPathComponent
