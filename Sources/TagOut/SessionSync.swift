@@ -102,7 +102,15 @@ extension SyncEngine {
     var out = preferRemoteInfo ? r : l
     out["messages"] = merged
     if out["info"] == nil { out["info"] = l["info"] ?? r["info"] }
-    return (try? JSONSerialization.data(withJSONObject: out)) ?? (preferRemoteInfo ? remote : local)
+    return (try? JSONSerialization.data(withJSONObject: out, options: [.sortedKeys])) ?? (preferRemoteInfo ? remote : local)
+  }
+
+  /// opencode exports are pretty-printed; re-serialize to compact sorted JSON
+  /// so staged files stay byte-stable across syncs and rsync delta only ships
+  /// the changed tail instead of re-sending the whole transcript.
+  static func canonicalJSON(_ data: Data) -> Data {
+    guard let obj = try? JSONSerialization.jsonObject(with: data) else { return data }
+    return (try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys])) ?? data
   }
 
   static func messageIDs(_ data: Data) -> Set<String> {
@@ -212,7 +220,7 @@ extension SyncEngine {
     try? FileManager.default.removeItem(at: dir)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }
-    for t in tree { try t.data.write(to: dir.appendingPathComponent("\(t.id).json")) }
+    for t in tree { try Self.canonicalJSON(t.data).write(to: dir.appendingPathComponent("\(t.id).json")) }
     _ = try runShell(rsync, args: [
       "-az", "-e", tagoutSSHCommand,
       dir.path + "/", "\(host):tagout/staging/sessions/\(root)/",

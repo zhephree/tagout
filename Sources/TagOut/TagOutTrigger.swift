@@ -86,6 +86,7 @@ enum TagOutTrigger {
 
 extension Notification.Name {
   static let tagOutDidFinish = Notification.Name("com.zhephree.tagout.finished")
+  static let tagOutDidWake = Notification.Name("com.zhephree.tagout.didWake")
 }
 
 /// Don'"'"'t tag out on a dying battery: the runner keeps working but the

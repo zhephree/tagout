@@ -35,20 +35,18 @@ struct TagOutApp: App {
   }
 
   init() {
-    SleepWakeLogger.shared.onEvent = { [weak store] event in
+    SleepWakeLogger.shared.onEvent = { event in
       switch event {
       case .willSleep:
         // Deliberately NOT @MainActor: the main runloop may be shutting
         // down. TagOutTrigger does everything off-main.
         Task.detached { await TagOutTrigger.fire() }
       case .didWake:
-        Task { @MainActor in
-          // A push frozen through sleep can still be finishing; wait for it
-          // before adopting so results (and the pull) aren't missed.
-          await TagOutTrigger.waitUntilIdle(timeout: 25)
-          store?.adoptBackgroundResults()
-          store?.markAwake()
-        }
+        // Post instead of touching `store` here: the store captured in
+        // App.init can be a discarded StateObject instance (SwiftUI creates
+        // its own), so calling it directly silently did nothing on wake.
+        // RepoStore observes this notification.
+        NotificationCenter.default.post(name: .tagOutDidWake, object: nil)
       case .launch:
         break
       }

@@ -35,6 +35,17 @@ final class RepoStore: ObservableObject {
         self.adoptBackgroundResults()
       }
     }
+    // Wake: wait for any frozen push to land, adopt results, then pull.
+    NotificationCenter.default.addObserver(
+      forName: .tagOutDidWake, object: nil, queue: .main
+    ) { [weak self] _ in
+      Task { @MainActor in
+        guard let self else { return }
+        await TagOutTrigger.waitUntilIdle(timeout: 25)
+        self.adoptBackgroundResults()
+        self.markAwake()
+      }
+    }
   }
 
   var allowlist: [String] {
@@ -141,9 +152,14 @@ final class RepoStore: ObservableObject {
     // staging only there is nothing remote to fetch.
     let needsPull = rows.contains { $0.state == .taggedOut }
     if !runnerHost.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, needsPull {
+      let n = rows.filter { $0.state == .taggedOut }.count
+      SleepWakeLogger.shared.log("wake: pulling back \(n) tagged-out repo(s)")
       runTagIn()
-    } else if aggregate.hasPrefix("Tagged out") || aggregate.hasPrefix("Tagging") {
-      aggregate = "Local (tag-in needs the runner)"
+    } else {
+      SleepWakeLogger.shared.log("wake: nothing to pull")
+      if aggregate.hasPrefix("Tagged out") || aggregate.hasPrefix("Tagging") {
+        aggregate = "Local (tag-in needs the runner)"
+      }
     }
   }
 
