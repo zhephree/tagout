@@ -38,6 +38,9 @@ see each other. From here on use the MagicDNS name, never the LAN IP.
 sudo mkdir -p /opt/tagout && sudo chown $USER /opt/tagout
 cp -r /tmp/tagout-runner /opt/tagout/runner
 cd /opt/tagout/runner
+# repos bind mount: host ~/tagout/repos must exist, owned by tagout;
+# container tagout uid (Dockerfile, 1002) must match `id -u tagout` on the host
+sudo install -d -o tagout -g tagout /home/tagout/tagout/repos
 docker build -t tagout-runner:phase1 .
 sudo cp tagout-runner.service /etc/systemd/system/
 sudo systemctl daemon-reload
@@ -92,6 +95,12 @@ automates exactly this in Phase 2/3 once the smoke test passes.
 - `docker-compose.yml` publishes nothing; SSH is the only shell in.
   `tagout-serve` uses host networking but binds 0.0.0.0 behind UFW,
   which only opens 4096 on `tailscale0`.
+- Repos live in a host bind mount: `~/tagout/repos` is mounted at
+  `/home/tagout/tagout/repos` in both containers. The Mac's rsync writes
+  straight into it (delta + `--delete`), so there is no `docker cp` step
+  for workdirs. The container's `tagout` uid must match the host's
+  (`id -u tagout`, 1002 on mediabox) so both sides can write; the image
+  sets it explicitly.
 - Provider keys live on the runner (env or `~/.config/opencode`), never
   rsynced from the Mac. `.env` files are denied by the sync profile.
 - The serve password lives only in `/home/tagout/.tagout-serve-env`

@@ -1,8 +1,23 @@
 import SwiftUI
 import AppKit
 
+/// Two copies (e.g. /Applications + a local build) would each fire on
+/// willSleep and race the same push. Only the first instance stays alive.
+final class SingleInstanceGuard: NSObject, NSApplicationDelegate {
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    guard let bid = Bundle.main.bundleIdentifier else { return }
+    let others = NSRunningApplication.runningApplications(withBundleIdentifier: bid)
+      .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
+    if !others.isEmpty {
+      print("[TagOut] another instance is already running — exiting")
+      NSApp.terminate(nil)
+    }
+  }
+}
+
 @main
 struct TagOutApp: App {
+  @NSApplicationDelegateAdaptor(SingleInstanceGuard.self) private var singleInstance
   @StateObject private var store = RepoStore()
 
   var body: some Scene {
@@ -25,6 +40,9 @@ struct TagOutApp: App {
         Task.detached { await TagOutTrigger.fire() }
       case .didWake:
         Task { @MainActor in
+          // A push frozen through sleep can still be finishing; wait for it
+          // before adopting so results (and the pull) aren't missed.
+          await TagOutTrigger.waitUntilIdle(timeout: 25)
           store?.adoptBackgroundResults()
           store?.markAwake()
         }
@@ -86,7 +104,7 @@ struct MenuView: View {
       } else {
         ForEach(store.rows) { row in
           HStack(spacing: 8) {
-            Lamp(color: row.state == .error ? Console.bad : Console.ok)
+            Lamp(color: stateLamp(row.state))
             VStack(alignment: .leading) {
               Text("\((row.repoPath as NSString).lastPathComponent): \(row.state.rawValue)")
                 .foregroundStyle(Console.ink)

@@ -39,6 +39,7 @@ enum SyncProfile {
 
   static let builtins = [
     ".git/",
+    ".build/",
     "node_modules/",
     ".next/",
     "dist/",
@@ -103,35 +104,47 @@ actor SyncEngine {
   }
 
   /// Push one repo. Returns final per-repo state. Must be called off-main.
-  /// Warm repos with no active session still get their runner dir prepared
-  /// (no import, no resume) so the phone app can pick them up.
+  /// `session` is the pre-fetched active session, or nil for a warm-only repo
+  /// (which still gets its runner dir prepared for the phone app, no import
+  /// or resume). `deadline` bounds every step to what's left of the lid budget.
   func tagOutRepo(
     repoPath: String,
+    session: HarnessSession?,
     adapter: any HarnessAdapter,
     host: String,
-    warm: Bool = false
+    warm: Bool,
+    deadline: Date
   ) async -> TagOutResult {
     let basename = (repoPath as NSString).lastPathComponent
-    let (session, snapshot, diff, untracked): (HarnessSession, Data, Data, String)
-    do {
-      let sessions = try await adapter.sessions(in: repoPath)
-      let active = sessions.filter { $0.liveness == .active }
-      guard let first = active.first else {
-        if warm {
-          do {
-            try await prepareRemoteBase(repoPath: repoPath, host: host)
-            return TagOutResult(repoPath: repoPath, state: .taggedOut, detail: "warmed, no active session — runner ready for phone")
-          } catch {
-            return TagOutResult(repoPath: repoPath, state: .error, detail: "warm-prepare: \(error.localizedDescription)")
-          }
-        }
+    let chosen: HarnessSession
+    let snapshot: Data
+    let diff: Data
+    let untracked: String
+    if let session {
+      chosen = session
+      do {
+        snapshot = try await adapter.exportSession(id: session.id, in: repoPath)
+        (diff, untracked) = try captureWorkspace(repoPath: repoPath)
+      } catch {
+        return TagOutResult(repoPath: repoPath, state: .error, detail: "local-capture: \(error.localizedDescription)")
+      }
+    } else {
+      guard warm else {
         return TagOutResult(repoPath: repoPath, state: .skippedIdle, detail: "no active sessions")
       }
-      session = first
-      snapshot = try await adapter.exportSession(id: session.id, in: repoPath)
-      (diff, untracked) = try captureWorkspace(repoPath: repoPath)
-    } catch {
-      return TagOutResult(repoPath: repoPath, state: .error, detail: "local-capture: \(error.localizedDescription)")
+      guard !host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        return TagOutResult(repoPath: repoPath, state: .skippedIdle, detail: "no active sessions (warm needs a runner)")
+      }
+      do {
+        try await prepareRemoteBase(repoPath: repoPath, host: host, deadline: deadline)
+        return TagOutResult(repoPath: repoPath, state: .taggedOut, detail: "warmed, no active session — runner ready for phone")
+      } catch {
+        // Warm prep is best-effort: running out of budget is not an error.
+        if deadline.timeIntervalSinceNow <= 0.5 {
+          return TagOutResult(repoPath: repoPath, state: .skippedBudget, detail: "warm skipped — lid budget")
+        }
+        return TagOutResult(repoPath: repoPath, state: .error, detail: "warm-prepare: \(error.localizedDescription)")
+      }
     }
     do {
       if host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -139,24 +152,25 @@ actor SyncEngine {
         return TagOutResult(
           repoPath: repoPath,
           state: .taggedOut,
-          detail: "staged locally (\(session.id), \(snapshot.count + diff.count) bytes): \(url.path)"
+          detail: "staged locally (\(chosen.id), \(snapshot.count + diff.count) bytes): \(url.path)"
         )
       }
       let remoteLog = try await triggerRemoteResume(
-        repoPath: repoPath, host: host, sessionId: session.id, snapshot: snapshot
+        repoPath: repoPath, host: host, sessionId: chosen.id, snapshot: snapshot, deadline: deadline
       )
       return TagOutResult(
         repoPath: repoPath,
         state: .taggedOut,
-        detail: "pushed \(basename), resumed \(session.id) on runner (log: \(remoteLog))"
+        detail: "pushed \(basename), resumed \(chosen.id) on runner (log: \(remoteLog))"
       )
     } catch {
       return TagOutResult(repoPath: repoPath, state: .error, detail: "remote-trigger: \(error.localizedDescription)")
     }
   }
 
-
-  /// Sequential queue across repos with a global lid budget (plan: queued, not parallel).
+  /// Sequential queue across repos with a global lid budget (plan: queued,
+  /// not parallel). Active-session repos go first; warm-only repos take
+  /// whatever budget remains.
   func tagOutAll(
     repos: [String],
     warm: [String] = [],
@@ -164,14 +178,45 @@ actor SyncEngine {
     host: String
   ) async -> [TagOutResult] {
     let deadline = Date().addingTimeInterval(SyncProfile.lidBudget)
-    var results: [TagOutResult] = []
+
+    // Cheap session query up front: orders the queue (active first) and
+    // catches missing folders before any budget is spent.
+    var queue: [(repo: String, session: HarnessSession?)] = []
+    var results: [String: TagOutResult] = [:]
     for repo in repos {
-      if Date() > deadline {
-        results.append(TagOutResult(repoPath: repo, state: .error, detail: "skipped: lid budget exhausted"))
+      var isDir: ObjCBool = false
+      guard FileManager.default.fileExists(atPath: repo, isDirectory: &isDir), isDir.boolValue else {
+        results[repo] = TagOutResult(repoPath: repo, state: .error, detail: "folder not found — remove it from watched folders")
         continue
       }
-      results.append(await tagOutRepo(repoPath: repo, adapter: adapter, host: host, warm: warm.contains(repo)))
+      do {
+        let sessions = try await adapter.sessions(in: repo)
+        if let active = sessions.first(where: { $0.liveness == .active }) {
+          queue.append((repo, active))
+        } else if warm.contains(repo) {
+          queue.append((repo, nil))
+        } else {
+          results[repo] = TagOutResult(repoPath: repo, state: .skippedIdle, detail: "no active sessions")
+        }
+      } catch {
+        results[repo] = TagOutResult(repoPath: repo, state: .error, detail: "local-capture: \(error.localizedDescription)")
+      }
     }
-    return results
+
+    let ordered = queue.filter { $0.session != nil } + queue.filter { $0.session == nil }
+    for item in ordered {
+      let remaining = deadline.timeIntervalSinceNow
+      if remaining <= 1 || (item.session == nil && remaining <= 2) {
+        results[item.repo] = item.session == nil
+          ? TagOutResult(repoPath: item.repo, state: .skippedBudget, detail: "warm skipped — lid budget")
+          : TagOutResult(repoPath: item.repo, state: .error, detail: "skipped: lid budget exhausted")
+        continue
+      }
+      results[item.repo] = await tagOutRepo(
+        repoPath: item.repo, session: item.session, adapter: adapter, host: host,
+        warm: item.session == nil, deadline: deadline
+      )
+    }
+    return repos.compactMap { results[$0] }
   }
 }

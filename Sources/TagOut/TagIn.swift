@@ -13,6 +13,10 @@ extension SyncEngine {
   /// Pull one repo's remote changes and apply with local-wins.
   /// Empty host = nothing remote to pull (local staging only).
   func tagInRepo(repoPath: String, host: String) async -> TagOutResult {
+    var isDir: ObjCBool = false
+    guard FileManager.default.fileExists(atPath: repoPath, isDirectory: &isDir), isDir.boolValue else {
+      return TagOutResult(repoPath: repoPath, state: .error, detail: "folder not found — remove it from watched folders")
+    }
     let trimmed = host.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else {
       return TagOutResult(repoPath: repoPath, state: .local, detail: "tag-in needs the runner; staged snapshot kept")
@@ -63,12 +67,12 @@ extension SyncEngine {
     let workdir = "\(SyncEngine.remoteRepos)/\(base)"
     // Two separate calls: a bare && would split across the ssh boundary
     // and run git diff on the HOST instead of in the container.
-    _ = try runShell(ssh, args: [
-      "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host,
+    _ = try runShell(ssh, args: tagoutSSHOptions + [
+      host,
       "docker exec -u tagout -w \(workdir) tagout-runner git add -A -N",
     ], timeout: 30)
-    let out = try runShell(ssh, args: [
-      "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host,
+    let out = try runShell(ssh, args: tagoutSSHOptions + [
+      host,
       "docker exec -u tagout -w \(workdir) tagout-runner git diff HEAD --src-prefix=a/ --dst-prefix=b/ -- .",
     ], timeout: 30)
     return PatchEngine.stripExcludedHunks(out)
@@ -80,8 +84,8 @@ extension SyncEngine {
     guard !rel.contains("\"") && !rel.contains("'") else {
       throw ShellError.launchFailed("path with quotes unsupported")
     }
-    return try runShell(ssh, args: [
-      "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host,
+    return try runShell(ssh, args: tagoutSSHOptions + [
+      host,
       "docker exec tagout-runner cat \(SyncEngine.remoteRepos)/\(base)/\(rel)",
     ], timeout: 15)
   }

@@ -10,7 +10,7 @@ services:
     env_file:
       - /home/tagout/.tagout-runner-env
     volumes:
-      - tagout-repos:/home/tagout/tagout/repos
+      - /home/tagout/tagout/repos:/home/tagout/tagout/repos
       - tagout-sessions:/home/tagout/.local/share/opencode
     # Phase 1: no published ports. TagOut reaches the runner over
     # Tailscale SSH (docker exec / rsync) from the Mac.
@@ -29,11 +29,12 @@ services:
     env_file:
       - /home/tagout/.tagout-runner-env
       - /home/tagout/.tagout-serve-env
+    # Repos are a host bind mount (~/tagout/repos), so the Mac's rsync
+    # writes straight into the dir the container sees — no docker cp.
     volumes:
-      - tagout-repos:/home/tagout/tagout/repos
+      - /home/tagout/tagout/repos:/home/tagout/tagout/repos
       - tagout-sessions:/home/tagout/.local/share/opencode
     command: ["opencode", "serve", "--hostname", "0.0.0.0", "--port", "4096"]
 
 volumes:
-  tagout-repos:
   tagout-sessions:

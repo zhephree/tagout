@@ -23,7 +23,10 @@ RUN curl -fsSL https://opencode.ai/v2/install | bash -s -- --version ${OPENCODE_
   && chmod 755 /usr/local/bin/opencode \
   && opencode --version
 
-RUN useradd -m -s /bin/bash tagout
+# Bind-mounted repos need the container user's uid to match the host's
+# tagout uid (mediabox: 1002) so rsync-over-ssh (host) and opencode/git
+# (container) can both write the same files. `id -u tagout` on the host.
+RUN useradd -u 1002 -m -s /bin/bash tagout
 USER tagout
 WORKDIR /home/tagout
 RUN mkdir -p /home/tagout/tagout/repos /home/tagout/.local/share/opencode \

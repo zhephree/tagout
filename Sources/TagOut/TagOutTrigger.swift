@@ -14,9 +14,35 @@ struct StoredResult: Codable {
 }
 
 enum TagOutTrigger {
+  private static let runLock = NSLock()
+  private static var running = false
+
+  /// True while a background tag-out push is in flight.
+  static var isRunning: Bool {
+    runLock.lock(); defer { runLock.unlock() }
+    return running
+  }
+
+  /// Wait (up to `timeout`) for an in-flight push to finish. A push can be
+  /// frozen through sleep and complete just after wake; the wake handler
+  /// waits for it before adopting results.
+  static func waitUntilIdle(timeout: TimeInterval) async {
+    let deadline = Date().addingTimeInterval(timeout)
+    while isRunning && Date() < deadline {
+      try? await Task.sleep(nanoseconds: 200_000_000)
+    }
+  }
+
   static func fire() async {
+    runLock.lock()
+    if running { runLock.unlock(); return }
+    running = true
+    runLock.unlock()
+    defer {
+      runLock.lock(); running = false; runLock.unlock()
+      SleepHold.release()
+    }
     SleepHold.take(reason: "TagOut pushing work to runner")
-    defer { SleepHold.release() }
     let defaults = UserDefaults(suiteName: "com.zhephree.tagout") ?? .standard
     let repos = (defaults.string(forKey: "allowlist") ?? "")
       .split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }

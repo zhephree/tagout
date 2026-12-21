@@ -25,6 +25,16 @@ final class RepoStore: ObservableObject {
   init() {
     watched = Self.readAllowlist(defaults)
     warm = Self.readWarm(defaults)
+    // A background tag-out can finish after wake (it was frozen mid-push);
+    // adopt its results as soon as it lands instead of waiting for the menu.
+    NotificationCenter.default.addObserver(
+      forName: .tagOutDidFinish, object: nil, queue: .main
+    ) { [weak self] _ in
+      Task { @MainActor in
+        guard let self, !self.isWorking else { return }
+        self.adoptBackgroundResults()
+      }
+    }
   }
 
   var allowlist: [String] {
@@ -82,7 +92,7 @@ final class RepoStore: ObservableObject {
   /// TagOutTrigger directly because the main runloop may already be
   /// shutting down when the lid closes.
   func runTagOut() {
-    guard !isWorking else { return }
+    guard !isWorking, !TagOutTrigger.isRunning else { return }
     guard !allowlist.isEmpty else {
       aggregate = "Local (no repos allowlisted)"
       return

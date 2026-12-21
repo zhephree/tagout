@@ -29,6 +29,7 @@ enum RepoTagState: String {
   case taggingOut = "tagging out"
   case taggedOut = "tagged out"
   case skippedIdle = "idle, skipped"
+  case skippedBudget = "budget, skipped"
   case error
 }
 
@@ -39,6 +40,19 @@ protocol HarnessAdapter {
 }
 
 // MARK: - Shell helper (synchronous; call off-main)
+
+/// One multiplexed ssh connection per tag-out: every ssh/rsync call reuses
+/// the same handshake instead of paying ~0.25s per call (~9 calls per repo).
+let tagoutSSHOptions = [
+  "-o", "BatchMode=yes",
+  "-o", "ConnectTimeout=10",
+  "-o", "ControlMaster=auto",
+  "-o", "ControlPath=/tmp/tagout-ssh-%C",
+  "-o", "ControlPersist=60",
+]
+
+/// rsync's `-e` value: the same flags as tagoutSSHOptions, space-joined.
+let tagoutSSHCommand = "ssh " + tagoutSSHOptions.joined(separator: " ")
 
 enum ShellError: Error, LocalizedError {
   case launchFailed(String)

@@ -25,6 +25,23 @@ struct Lamp: View {
   }
 }
 
+/// Lamp + text colour for a per-repo tag state.
+func stateLamp(_ state: RepoTagState) -> Color {
+  switch state {
+  case .error: return Console.bad
+  case .skippedBudget: return Console.warn
+  default: return Console.ok
+  }
+}
+
+func stateInk(_ state: RepoTagState) -> Color {
+  switch state {
+  case .error: return Console.bad
+  case .skippedBudget: return Console.warn
+  default: return Console.inkDim
+  }
+}
+
 /// VoiceOver announcement for async completions that land as plain Text.
 func announce(_ message: String) {
   DispatchQueue.main.async {
@@ -327,11 +344,14 @@ struct ReposPane: View {
             }
           }
           ForEach(store.watched, id: \.self) { path in
+            let missing = !FileManager.default.fileExists(atPath: path)
             HStack {
-              Lamp(color: Console.ok)
+              Lamp(color: missing ? Console.bad : Console.ok)
               VStack(alignment: .leading) {
                 Text((path as NSString).lastPathComponent).foregroundStyle(Console.ink)
-                Text(path).font(.system(.caption, design: .monospaced)).foregroundStyle(Console.inkFaint)
+                Text(missing ? "\(path) — folder not found" : path)
+                  .font(.system(.caption, design: .monospaced))
+                  .foregroundStyle(missing ? Console.bad : Console.inkFaint)
               }
               Spacer()
               Button { store.setWarm(path, on: !store.isWarm(path)) } label: {
@@ -400,11 +420,11 @@ struct ReposPane: View {
             ForEach(store.rows) { row in
               VStack(alignment: .leading) {
                 HStack {
-                  Lamp(color: row.state == .error ? Console.bad : Console.ok)
+                  Lamp(color: stateLamp(row.state))
                   Text((row.repoPath as NSString).lastPathComponent).font(.headline).foregroundStyle(Console.ink)
                   Spacer()
                   Text(row.state.rawValue).font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(row.state == .error ? Console.bad : Console.inkDim)
+                    .foregroundStyle(stateInk(row.state))
                 }
                 Text(row.detail).font(.caption).foregroundStyle(Console.inkDim)
               }

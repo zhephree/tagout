@@ -34,5 +34,27 @@ PLIST
 # first launch from Finder; `xattr -d com.apple.quarantine` skips that.
 codesign --force --deep --sign - "$APP"
 echo "built: $APP"
-open "$APP" 2>/dev/null || "./$APP/Contents/MacOS/TagOut" &
-echo "launched"
+# Install + relaunch the single running instance. The LaunchAgent owns
+# /Applications/TagOut.app; a second copy (repo build) would double-handle
+# sleep/wake, and the app refuses to start alongside another instance.
+# Copy the new bundle BEFORE restarting so launchd's respawn finds the new
+# binary, and let kickstart do the only kill (pkill + kickstart races and
+# makes launchd fail a spawn with OS_REASON_CODESIGNING).
+rm -rf /Applications/TagOut.app
+cp -r "$APP" /Applications/
+# Refresh LaunchServices' cached signature for the replaced bundle; without
+# this launchd's first spawn fails with OS_REASON_CODESIGNING and retries 10s later.
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/TagOut.app 2>/dev/null || true
+if launchctl print "gui/$(id -u)/com.zhephree.tagout" >/dev/null 2>&1; then
+  # bootout + bootstrap re-reads the replaced bundle; kickstart -k hits
+  # launchd's stale signature cache (OS_REASON_CODESIGNING) and retries 10s later.
+  launchctl bootout "gui/$(id -u)/com.zhephree.tagout" 2>/dev/null || true
+  sleep 0.3
+  launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.zhephree.tagout.plist" 2>/dev/null \
+    || launchctl kickstart "gui/$(id -u)/com.zhephree.tagout"
+  pkill -f "/Users/.*/TagOut.app/Contents/MacOS/TagOut" 2>/dev/null || true
+else
+  pkill -x TagOut 2>/dev/null || true
+  open /Applications/TagOut.app 2>/dev/null || true
+fi
+echo "installed + relaunched: /Applications/TagOut.app"
