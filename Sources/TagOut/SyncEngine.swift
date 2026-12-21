@@ -156,8 +156,10 @@ actor SyncEngine {
         )
       }
       let remoteLog = try await triggerRemoteResume(
-        repoPath: repoPath, host: host, sessionId: chosen.id, snapshot: snapshot, deadline: deadline
+        repoPath: repoPath, host: host, sessionId: chosen.id, snapshot: snapshot,
+        adapter: adapter, deadline: deadline
       )
+      Self.rememberSession(chosen.id, for: repoPath)
       return TagOutResult(
         repoPath: repoPath,
         state: .taggedOut,

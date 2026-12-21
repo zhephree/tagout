@@ -101,6 +101,12 @@ automates exactly this in Phase 2/3 once the smoke test passes.
   for workdirs. The container's `tagout` uid must match the host's
   (`id -u tagout`, 1002 on mediabox) so both sides can write; the image
   sets it explicitly.
+- `~/tagout/staging` is bind-mounted at the same path in `tagout-runner`.
+  Session-tree exports land in `staging/sessions/<root>/` and the
+  container imports them from there directly. Tag-out fires a detached
+  script (`docker exec -d ... tagout-apply-<root>`) that deletes the old
+  root, imports root + children, then resumes — big trees import slower
+  than the lid budget allows.
 - Provider keys live on the runner (env or `~/.config/opencode`), never
   rsynced from the Mac. `.env` files are denied by the sync profile.
 - The serve password lives only in `/home/tagout/.tagout-serve-env`

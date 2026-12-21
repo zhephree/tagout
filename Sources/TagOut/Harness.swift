@@ -20,6 +20,11 @@ struct HarnessSession: Identifiable, Hashable, Codable {
   var directory: String
   var liveness: SessionLiveness
   var updated: Date?
+  /// Parent session id for subagent (child) sessions.
+  var parentID: String? = nil
+  /// Last turn-completion time. Stable under viewing (unlike `updated`),
+  /// so it is what session-tree sync compares.
+  var idle: Date? = nil
 }
 
 /// Per-repo tag state surfaced in the menu bar.
@@ -36,7 +41,10 @@ enum RepoTagState: String {
 protocol HarnessAdapter {
   var id: String { get } // "opencode"
   func sessions(in directory: String) async throws -> [HarnessSession]
+  func allSessions() async throws -> [HarnessSession]
   func exportSession(id: String, in directory: String) async throws -> Data
+  func importSession(data: Data, in directory: String) async throws
+  func deleteSession(id: String, in directory: String) async throws
 }
 
 // MARK: - Shell helper (synchronous; call off-main)

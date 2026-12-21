@@ -5,6 +5,9 @@ import AppKit
 /// willSleep and race the same push. Only the first instance stays alive.
 final class SingleInstanceGuard: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_ notification: Notification) {
+    let args = CommandLine.arguments
+    // Headless test hooks run alongside the menu-bar instance.
+    if args.contains("--tag-in") || args.contains("--tag-out") || args.contains("--apply-patch") { return }
     guard let bid = Bundle.main.bundleIdentifier else { return }
     let others = NSRunningApplication.runningApplications(withBundleIdentifier: bid)
       .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
@@ -67,6 +70,47 @@ struct TagOutApp: App {
           if !r.conflictedPaths.isEmpty { print("[TagOut] conflicted: \(r.conflictedPaths.joined(separator: ", "))") }
         } catch {
           print("[TagOut] apply-test ERROR: \(error.localizedDescription)")
+        }
+        NSApplication.shared.terminate(nil)
+      }
+      return
+    }
+    // Headless hook for the tag-out path (tree push + resume):
+    //   TagOut --tag-out [<repoPath>]
+    if let i = args.firstIndex(of: "--tag-out") {
+      let defaults = UserDefaults(suiteName: "com.zhephree.tagout") ?? .standard
+      let only: String? = (i + 1 < args.count && !args[i + 1].hasPrefix("--")) ? args[i + 1] : nil
+      let repos: [String] = only.map { [$0] } ?? (defaults.string(forKey: "allowlist") ?? "")
+        .split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+      let warm: [String] = (defaults.string(forKey: "warmRepos") ?? "")
+        .split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+      let host = defaults.string(forKey: "runnerHost") ?? ""
+      Task.detached {
+        do {
+          let adapter = try OpenCodeAdapter()
+          let results = await SyncEngine.shared.tagOutAll(repos: repos, warm: warm, adapter: adapter, host: host)
+          for r in results {
+            print("[TagOut] tag-out: \(r.repoPath): \(r.state.rawValue) — \(r.detail)")
+          }
+        } catch {
+          print("[TagOut] tag-out ERROR: \(error.localizedDescription)")
+        }
+        NSApplication.shared.terminate(nil)
+      }
+      return
+    }
+    // Headless hook for the tag-in path (patch + session-tree reconcile):
+    //   TagOut --tag-in [<repoPath>]
+    if let i = args.firstIndex(of: "--tag-in") {
+      let defaults = UserDefaults(suiteName: "com.zhephree.tagout") ?? .standard
+      let only: String? = (i + 1 < args.count && !args[i + 1].hasPrefix("--")) ? args[i + 1] : nil
+      let repos: [String] = only.map { [$0] } ?? (defaults.string(forKey: "allowlist") ?? "")
+        .split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+      let host = defaults.string(forKey: "runnerHost") ?? ""
+      Task.detached {
+        let results = await SyncEngine.shared.tagInAll(repos: repos, host: host)
+        for r in results {
+          print("[TagOut] tag-in: \(r.repoPath): \(r.state.rawValue) — \(r.detail)")
         }
         NSApplication.shared.terminate(nil)
       }

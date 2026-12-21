@@ -21,6 +21,22 @@ extension SyncEngine {
     guard !trimmed.isEmpty else {
       return TagOutResult(repoPath: repoPath, state: .local, detail: "tag-in needs the runner; staged snapshot kept")
     }
+
+    // Session transcript tree: pull the runner's newer messages/subagents home
+    // and push local-only children up. Runs even when the patch is empty — a
+    // remote turn can be pure conversation (no file changes).
+    var sessionNote = ""
+    var sessionFailed = false
+    if let root = SyncEngine.lastSession(for: repoPath) {
+      do {
+        let note = try await reconcileSessionTree(repoPath: repoPath, host: trimmed, root: root)
+        if !note.isEmpty { sessionNote = " · " + note }
+      } catch {
+        sessionFailed = true
+        sessionNote = " · session sync failed: \(error.localizedDescription)"
+      }
+    }
+
     do {
       let patch: Data
       do {
@@ -29,7 +45,11 @@ extension SyncEngine {
         throw ShellError.launchFailed("tagin-fetch: \(error.localizedDescription)")
       }
       if patch.isEmpty {
-        return TagOutResult(repoPath: repoPath, state: .local, detail: "remote made no changes — clear")
+        return TagOutResult(
+          repoPath: repoPath,
+          state: sessionFailed ? .error : .local,
+          detail: "remote made no changes — clear\(sessionNote)"
+        )
       }
       let base = (repoPath as NSString).lastPathComponent
       PatchEngine.remoteFileFetcher = { [trimmed, base] rel in
@@ -44,15 +64,19 @@ extension SyncEngine {
       }
       switch applied.outcome {
       case .clean:
-        return TagOutResult(repoPath: repoPath, state: .local, detail: "clear — \(applied.detail)")
+        return TagOutResult(
+          repoPath: repoPath,
+          state: sessionFailed ? .error : .local,
+          detail: "clear — \(applied.detail)\(sessionNote)"
+        )
       case .conflicts:
         return TagOutResult(
           repoPath: repoPath, state: .error,
-          detail: "ATTENTION — \(applied.detail): \(applied.conflictedPaths.joined(separator: ", "))"
+          detail: "ATTENTION — \(applied.detail): \(applied.conflictedPaths.joined(separator: ", "))\(sessionNote)"
         )
       }
     } catch {
-      return TagOutResult(repoPath: repoPath, state: .error, detail: error.localizedDescription)
+      return TagOutResult(repoPath: repoPath, state: .error, detail: error.localizedDescription + sessionNote)
     }
   }
 

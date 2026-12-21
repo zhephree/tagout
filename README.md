@@ -32,10 +32,14 @@ start a turn, shut the lid.
 ## How it works
 
 - **Tag-out** (lid close): `willSleep` → delta rsync over Tailscale SSH
-  → session export → remote resume, all under a power assertion inside
-  a ~20s budget. Local staging when no host is set.
+  → session tree export (parent + subagent children) → remote resume, all
+  under a power assertion inside a ~20s budget. Local staging when no host
+  is set.
 - **Tag-in** (lid open): pull the runner's `git diff`, apply with
-  local-wins (stash-free `--3way` merge, markers + backups on conflict).
+  local-wins (stash-free `--3way` merge, markers + backups on conflict),
+  and reconcile the session tree back (runner's new messages and subagents
+  come home; local-only children go up). `session import` refuses existing
+  ids, so updating a session is delete + import of the whole tree.
 - **Tracking**: OpenCode v2 events via CLI (`session list/export`),
   never process uptime. Multi-repo, queued one at a time.
 

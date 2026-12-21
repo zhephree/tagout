@@ -11,6 +11,9 @@ services:
       - /home/tagout/.tagout-runner-env
     volumes:
       - /home/tagout/tagout/repos:/home/tagout/tagout/repos
+      # Session-tree exports staged here by the Mac (bind-mounted so the
+      # container imports them directly — no docker cp).
+      - /home/tagout/tagout/staging:/home/tagout/tagout/staging
       - tagout-sessions:/home/tagout/.local/share/opencode
     # Phase 1: no published ports. TagOut reaches the runner over
     # Tailscale SSH (docker exec / rsync) from the Mac.
