@@ -48,7 +48,6 @@ start a turn, shut the lid.
 
 ## Docs
 
-- `docs/brainstorms/tagout.md` — original design brief + name story
 - `docs/ADAPTERS.md` — harness-agnostic seam (Claude/Codex later)
 - `docs/NOTARIZATION.md` — signing path when this leaves your machines
 - `docs/UNINSTALL.md` — full removal
