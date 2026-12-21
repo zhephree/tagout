@@ -167,6 +167,39 @@ extension SyncEngine {
     return Self.latestMessageID(out)
   }
 
+  /// Is the runner still working on this session (resume turn or the detached
+  /// apply script alive)? If so, a local resume would fork the work.
+  func remoteResumeRunning(host: String, base: String, sessionId: String) async -> Bool {
+    guard let ssh = which("ssh") else { return true }
+    let r = try? runShellStatus(ssh, args: tagoutSSHOptions + [host,
+      "docker exec -u tagout -w \(Self.remoteRepos)/\(base) tagout-runner pgrep -f 'opencode run --session \(sessionId)'"],
+      timeout: 15)
+    return r?.status == 0
+  }
+
+  /// Tag-in: tell the local session to continue where the runner left off
+  /// (same nudge the runner gets on tag-out). Detached — the turn runs in
+  /// the background, output to ~/Library/Logs/TagOut/tag-in-resume-<id>.log.
+  func startLocalResume(id: String, in directory: String, nudge: String) throws {
+    guard let bin = which("opencode") else { throw ShellError.launchFailed("opencode not on PATH") }
+    let logDir = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+      .appendingPathComponent("Logs/TagOut", isDirectory: true)
+    try? FileManager.default.createDirectory(at: logDir, withIntermediateDirectories: true)
+    let log = logDir.appendingPathComponent("tag-in-resume-\(id).log")
+    FileManager.default.createFile(atPath: log.path, contents: nil)
+    let handle = try? FileHandle(forWritingTo: log)
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: bin)
+    p.arguments = ["run", "--session", id, nudge]
+    p.currentDirectoryURL = URL(fileURLWithPath: directory)
+    if let handle {
+      p.standardOutput = handle
+      p.standardError = handle
+    }
+    try p.run()
+    try? handle?.close()
+  }
+
   // MARK: Staging + apply
 
   /// Write tree files to a temp dir and rsync them to the runner staging dir.

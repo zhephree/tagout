@@ -25,9 +25,10 @@ extension SyncEngine {
     // Session transcript tree: pull the runner's newer messages/subagents home
     // and push local-only children up. Runs even when the patch is empty — a
     // remote turn can be pure conversation (no file changes).
+    let root = SyncEngine.lastSession(for: repoPath)
     var sessionNote = ""
     var sessionFailed = false
-    if let root = SyncEngine.lastSession(for: repoPath) {
+    if let root {
       do {
         let note = try await reconcileSessionTree(repoPath: repoPath, host: trimmed, root: root)
         if !note.isEmpty { sessionNote = " · " + note }
@@ -37,6 +38,11 @@ extension SyncEngine {
       }
     }
 
+    // Patch outcome first; the local resume nudge runs only after the workspace
+    // is in its final state.
+    var state: RepoTagState = .local
+    var detail = ""
+    var conflicted = false
     do {
       let patch: Data
       do {
@@ -45,39 +51,51 @@ extension SyncEngine {
         throw ShellError.launchFailed("tagin-fetch: \(error.localizedDescription)")
       }
       if patch.isEmpty {
-        return TagOutResult(
-          repoPath: repoPath,
-          state: sessionFailed ? .error : .local,
-          detail: "remote made no changes — clear\(sessionNote)"
-        )
-      }
-      let base = (repoPath as NSString).lastPathComponent
-      PatchEngine.remoteFileFetcher = { [trimmed, base] rel in
-        (try? self.fetchRemoteFile(host: trimmed, base: base, rel: rel))
-      }
-      defer { PatchEngine.remoteFileFetcher = nil }
-      let applied: ApplyResult
-      do {
-        applied = try PatchEngine.applyLocalWins(repoPath: repoPath, patch: patch)
-      } catch {
-        throw ShellError.launchFailed("tagin-apply: \(error.localizedDescription)")
-      }
-      switch applied.outcome {
-      case .clean:
-        return TagOutResult(
-          repoPath: repoPath,
-          state: sessionFailed ? .error : .local,
-          detail: "clear — \(applied.detail)\(sessionNote)"
-        )
-      case .conflicts:
-        return TagOutResult(
-          repoPath: repoPath, state: .error,
-          detail: "ATTENTION — \(applied.detail): \(applied.conflictedPaths.joined(separator: ", "))\(sessionNote)"
-        )
+        detail = "remote made no changes — clear"
+      } else {
+        let base = (repoPath as NSString).lastPathComponent
+        PatchEngine.remoteFileFetcher = { [trimmed, base] rel in
+          (try? self.fetchRemoteFile(host: trimmed, base: base, rel: rel))
+        }
+        defer { PatchEngine.remoteFileFetcher = nil }
+        let applied: ApplyResult
+        do {
+          applied = try PatchEngine.applyLocalWins(repoPath: repoPath, patch: patch)
+        } catch {
+          throw ShellError.launchFailed("tagin-apply: \(error.localizedDescription)")
+        }
+        switch applied.outcome {
+        case .clean:
+          detail = "clear — \(applied.detail)"
+        case .conflicts:
+          conflicted = true
+          state = .error
+          detail = "ATTENTION — \(applied.detail): \(applied.conflictedPaths.joined(separator: ", "))"
+        }
       }
     } catch {
       return TagOutResult(repoPath: repoPath, state: .error, detail: error.localizedDescription + sessionNote)
     }
+
+    // Tell the local session to continue where the runner left off (same nudge
+    // the runner gets on tag-out). Skipped on conflicts, when the session
+    // sync failed, or while the runner is still working (would fork the work).
+    if let root, !sessionFailed {
+      if conflicted {
+        sessionNote += " · not resumed (conflicts)"
+      } else if await remoteResumeRunning(host: trimmed, base: (repoPath as NSString).lastPathComponent, sessionId: root) {
+        sessionNote += " · runner still working — not resumed locally"
+      } else {
+        do {
+          try startLocalResume(id: root, in: repoPath, nudge: SyncEngine.resumeNudge)
+          sessionNote += " · resumed locally"
+        } catch {
+          sessionNote += " · local resume failed: \(error.localizedDescription)"
+        }
+      }
+    }
+    if sessionFailed { state = .error }
+    return TagOutResult(repoPath: repoPath, state: state, detail: detail + sessionNote)
   }
 
   /// Ask the RUNNER for `git diff HEAD` on its workdir. The base was

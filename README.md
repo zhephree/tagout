@@ -39,7 +39,10 @@ start a turn, shut the lid.
   local-wins (stash-free `--3way` merge, markers + backups on conflict),
   and reconcile the session tree back (runner's new messages and subagents
   come home; local-only children go up). `session import` refuses existing
-  ids, so updating a session is delete + import of the whole tree.
+  ids, so updating a session is delete + import of the whole tree. Once the
+  workspace is clean, the local session gets the same "continue exactly
+  where you left off" nudge the runner got — skipped on conflicts or while
+  the runner is still working.
 - **Tracking**: OpenCode v2 events via CLI (`session list/export`),
   never process uptime. Multi-repo, queued one at a time.
 
