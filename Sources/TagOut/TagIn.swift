@@ -3,7 +3,7 @@ import UserNotifications
 
 // MARK: - Phase 3: tag-in pull (remote patch -> local-wins apply)
 //
-// Remote contract (runs on the runner when the Optiplex lands):
+// Remote contract (runs on the runner when the runner lands):
 //   git add -A -N && git diff
 // Intent-to-add includes untracked files in the diff without staging
 // anything, and works with no commits. TagOut captures that stdout over

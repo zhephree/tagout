@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# TagOut runner host setup — Dell Optiplex, Debian.
-# Run on the Optiplex over SSH. Idempotent: safe to re-run.
+# TagOut runner host setup — Debian box on your tailnet.
+# Run on the runner host over SSH. Idempotent: safe to re-run.
 set -euo pipefail
 
 echo "==> 1/3 Tailscale"
@@ -14,7 +14,7 @@ echo ""
 echo "Next: join the tailnet (pick ONE):"
 echo "  sudo tailscale up                                  # interactive, approve URL in browser"
 echo "  sudo tailscale up --authkey=tskey-auth-XXX         # headless, key from admin console -> Settings -> Keys"
-echo "Then verify from your Mac:  tailscale status | grep -i optiplex"
+echo "Then verify from your Mac:  tailscale status   # look for your runner's name"
 
 echo ""
 echo "==> 2/3 Docker (official repo)"

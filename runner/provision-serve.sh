@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # TagOut runner phone access — opencode serve, tailnet-only.
-# Run on the Optiplex (as the tagout user). Idempotent: safe to re-run.
+# Run on the runner host (as the tagout user). Idempotent: safe to re-run.
 set -euo pipefail
 
 echo "==> 1/4 server password (standalone serve has no 'pair'; phone uses manual URL+password)"
@@ -39,9 +39,9 @@ docker ps --filter name=tagout-serve --format '{{.Names}} {{.Status}}'
 echo ""
 echo "==> 4/4 verify from your Mac (over the tailnet)"
 TAILIP=$(tailscale ip -4 2>/dev/null | head -1 || true)
-echo "health: curl -u opencode:PASSWORD http://<mediabox>:4096/api/info"
+echo "health: curl -u opencode:PASSWORD http://<your-runner>:4096/api/info"
 echo "  (expect healthy:true; password: cat $PASS_FILE on the runner)"
-echo "phone:  OpenCode Mobile -> Manual -> http://<mediabox>:4096, user opencode"
+echo "phone:  OpenCode Mobile -> Manual -> http://<your-runner>:4096, user opencode"
 echo "  MagicDNS works if the phone's Tailscale is on; else use $TAILIP:4096"
 echo ""
 echo "rules: phone sessions live in the same repos dirs tag-in pulls."

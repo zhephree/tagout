@@ -4,7 +4,7 @@ Shut the MacBook lid mid-turn and the agent keeps working on your home
 server over Tailscale. Open the lid and the work syncs back — local
 edits always win. The Mac sleeps normally; nothing is kept awake.
 
-Status: working end-to-end on one Mac + one Debian runner (see plan).
+Status: working end-to-end on one Mac + one Debian runner.
 Menu-bar app is Swift/SwiftUI, no Electron. Self-hosted, $0/month.
 
 ## Quickstart
@@ -22,7 +22,7 @@ Runner (Debian box on your tailnet, needs Docker + Tailscale):
 
 ```sh
 # on the box: install, join tailnet, deploy, provision model auth
-sudo ./runner/setup-optiplex.sh && sudo tailscale up
+sudo ./runner/setup-runner.sh && sudo tailscale up
 scp -r runner <box>:/opt/tagout/runner   # then build + systemd, see runner/README.md
 ```
 
@@ -53,4 +53,7 @@ start a turn, shut the lid.
 - `docs/NOTARIZATION.md` — signing path when this leaves your machines
 - `docs/UNINSTALL.md` — full removal
 - `runner/README.md` — runner runbook (setup, auth, rehearsal)
-- Plan: `~/.opencode/plan/2026-12-01-tagout-lid-handoff.md`
+
+## License
+
+MIT — see [LICENSE](LICENSE).

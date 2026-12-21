@@ -1,4 +1,4 @@
-# TagOut warm runner — Debian-based to match the Optiplex host.
+# TagOut warm runner — Debian-based to match the runner host.
 # One long-lived container, N per-repo workspaces. Phase 1: manual resume.
 FROM node:22-bookworm-slim
 
@@ -24,7 +24,7 @@ RUN curl -fsSL https://opencode.ai/v2/install | bash -s -- --version ${OPENCODE_
   && opencode --version
 
 # Bind-mounted repos need the container user's uid to match the host's
-# tagout uid (mediabox: 1002) so rsync-over-ssh (host) and opencode/git
+# tagout uid (must match the runner host's tagout user) so rsync-over-ssh (host) and opencode/git
 # (container) can both write the same files. `id -u tagout` on the host.
 RUN useradd -u 1002 -m -s /bin/bash tagout
 USER tagout

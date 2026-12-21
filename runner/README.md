@@ -1,4 +1,4 @@
-# TagOut runner — Optiplex setup runbook
+# TagOut runner — runner host setup runbook
 
 Warm container, tailnet-only, no published ports. v1 drives everything
 over Tailscale SSH (`opencode` CLI on the runner). Phase 2 adds one
@@ -7,21 +7,21 @@ only (UFW keeps 4096 off the LAN and the internet).
 
 ## 0. What you need
 
-- Optiplex reachable over your LAN/exit node, Debian, SSH access.
+- Runner host reachable over your LAN/exit node, Debian, SSH access.
 - A Tailscale auth key (admin console -> Settings -> Keys -> Generate,
   reusable, no expiry or 90-day) OR willingness to approve `tailscale up`
   interactively in a browser.
 
-## 1. Base install (on the Optiplex, over SSH)
+## 1. Base install (on the runner host, over SSH)
 
 ```sh
 # from your Mac: copy + run
-scp -r runner <user>@<optiplex-lan-ip>:/tmp/tagout-runner
-ssh <user>@<optiplex-lan-ip>
-sudo /tmp/tagout-runner/setup-optiplex.sh
+scp -r runner <user>@<runner-lan-ip>:/tmp/tagout-runner
+ssh <user>@<runner-lan-ip>
+sudo /tmp/tagout-runner/setup-runner.sh
 ```
 
-## 2. Join the tailnet (on the Optiplex)
+## 2. Join the tailnet (on the runner host)
 
 ```sh
 sudo tailscale up --authkey=tskey-auth-XXX   # headless, preferred
@@ -29,10 +29,10 @@ sudo tailscale up --authkey=tskey-auth-XXX   # headless, preferred
 tailscale status                             # note its MagicDNS name
 ```
 
-From your Mac: `tailscale status | grep -i optiplex` — both nodes must
+From your Mac: `tailscale status` — find your runner's name; both nodes must
 see each other. From here on use the MagicDNS name, never the LAN IP.
 
-## 3. Deploy the runner (on the Optiplex)
+## 3. Deploy the runner (on the runner host)
 
 ```sh
 sudo mkdir -p /opt/tagout && sudo chown $USER /opt/tagout
@@ -63,7 +63,7 @@ runner fails with "API key has expired". Provision credentials IN the
 container, never by copying the file:
 
 ```sh
-# on mediabox, as yourself:
+# on your runner, as yourself:
 sudo -u tagout -i
 sg docker -c "docker exec -it -u tagout tagout-runner opencode auth login opencode-go"
 # paste a fresh key from https://opencode.ai/console/account#api-keys
@@ -99,7 +99,7 @@ automates exactly this in Phase 2/3 once the smoke test passes.
   `/home/tagout/tagout/repos` in both containers. The Mac's rsync writes
   straight into it (delta + `--delete`), so there is no `docker cp` step
   for workdirs. The container's `tagout` uid must match the host's
-  (`id -u tagout`, 1002 on mediabox) so both sides can write; the image
+  (`id -u tagout`, must match the runner host's tagout uid) so both sides can write; the image
   sets it explicitly.
 - `~/tagout/staging` is bind-mounted at the same path in `tagout-runner`.
   Session-tree exports land in `staging/sessions/<root>/` and the
@@ -123,7 +123,7 @@ daily drivers only; a repo you rarely touch doesn't need to be warm.
 Setup (once):
 
 ```sh
-# on mediabox, as the tagout user:
+# on your runner, as the tagout user:
 cd /opt/tagout/runner && ./provision-serve.sh
 # prints the checks; password lives in ~/.tagout-serve-env
 ```
@@ -131,7 +131,7 @@ cd /opt/tagout/runner && ./provision-serve.sh
 Phone (OpenCode Mobile, App Store / Play Store):
 
 1. Tailscale on, signed into your tailnet.
-2. Manual connection: `http://<mediabox>:4096`, user `opencode`,
+2. Manual connection: `http://<your-runner>:4096`, user `opencode`,
    password from `~/.tagout-serve-env`.
 3. Pick the repo project, start a session, work.
 

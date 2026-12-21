@@ -16,9 +16,9 @@ rm -rf ~/Library/Application\ Support/TagOut
 rm ~/Library/Preferences/com.zhephree.tagout.plist
 rm -rf ~/Library/Logs/TagOut
 
-# 5. Runner side (on mediabox, optional):
+# 5. Runner side (on your runner, optional):
 # docker stop? No — the runner is shared infra. To fully remove:
-#   ssh mediabox 'cd /opt/tagout/runner && sg docker -c "docker compose down -v"'
+#   ssh <your-runner> 'cd /opt/tagout/runner && sg docker -c "docker compose down -v"'
 #   (also deletes the warm caches and copied auth — re-provision to use again)
 #   sudo rm /etc/systemd/system/tagout-runner.service
 ```

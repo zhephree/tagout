@@ -200,7 +200,7 @@ struct GeneralPane: View {
         ConsolePanel(title: "Runner") {
           HStack(spacing: 8) {
             Lamp(color: lamp)
-            TextField("Tailscale host (empty = stage locally)", text: $hostText, prompt: Text("mediabox"))
+            TextField("Tailscale host (empty = stage locally)", text: $hostText, prompt: Text("homeserver"))
               .textFieldStyle(.roundedBorder)
               .onAppear { hostText = store.runnerHost }
               .onChange(of: hostText) { _, v in
@@ -230,7 +230,7 @@ struct GeneralPane: View {
               }
             }
           }
-          Text("Your home server's Tailscale name (e.g. mediabox). Leave empty to stage locally without sending.")
+          Text("Your home server's Tailscale name (e.g. homeserver). Leave empty to stage locally without sending.")
             .font(.caption).foregroundStyle(Console.inkDim)
           Text("TagOut shells out over SSH — rsync deltas, session export/import, remote resume. No ports, no HTTP.")
             .font(.caption).foregroundStyle(Console.inkFaint)

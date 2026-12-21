@@ -23,6 +23,10 @@ tagout-local/
 .build/
 
 # Build artifacts
-.build/
 TagOut.app/
 assets/TagOut.iconset/
+
+# Agent design-workflow material (kept local, not shipped)
+.impeccable/
+PRODUCT.md
+DESIGN.md
