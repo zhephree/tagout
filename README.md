@@ -18,12 +18,16 @@ cp scripts/com.zhephree.tagout.plist ~/Library/LaunchAgents/
 launchctl load ~/Library/LaunchAgents/com.zhephree.tagout.plist
 ```
 
-Runner (Debian box on your tailnet, needs Docker + Tailscale):
+Runner (Linux box on your tailnet, needs systemd + SSH access):
 
 ```sh
-# on the box: install, join tailnet, deploy, provision model auth
-sudo ./runner/setup-runner.sh && sudo tailscale up
-scp -r runner <box>:/opt/tagout/runner   # then build + systemd, see runner/README.md
+# easiest: TagOut -> Settings -> Runner, then follow the guided setup
+# manual: see runner/README.md
+scp -r runner <user>@<host>:/tmp/tagout-runner
+ssh -t <user>@<host>
+sudo bash /tmp/tagout-runner/setup-runner.sh   # Tailscale + Docker
+sudo tailscale up
+sudo bash /tmp/tagout-runner/deploy-runner.sh  # build + systemd service
 ```
 
 Then: allowlist repos in the app, set the runner's MagicDNS host,

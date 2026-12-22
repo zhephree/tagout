@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 # TagOut runner phone access — opencode serve, tailnet-only.
-# Run on the runner host (as the tagout user). Idempotent: safe to re-run.
+# Run on the runner host as the SSH user. Idempotent: safe to re-run.
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR"
+
+HOST_HOME="$(sed -n 's/^TAGOUT_HOST_HOME=//p' .env 2>/dev/null | head -n1)"
+HOST_HOME="${HOST_HOME:-$HOME}"
+
 echo "==> 1/4 server password (standalone serve has no 'pair'; phone uses manual URL+password)"
-PASS_FILE=/home/tagout/.tagout-serve-env
+PASS_FILE="$HOST_HOME/.tagout-serve-env"
 if [ ! -f "$PASS_FILE" ]; then
   PASS=$(openssl rand -base64 24 | tr -d '\n')
   # opencode docs name it both ways across versions; set both, same value.
@@ -31,8 +37,7 @@ fi
 
 echo ""
 echo "==> 3/4 (re)start the serve sidecar"
-cd /opt/tagout/runner
-docker compose up -d --remove-orphans tagout-serve
+docker compose --profile phone up -d --remove-orphans tagout-serve
 sleep 3
 docker ps --filter name=tagout-serve --format '{{.Names}} {{.Status}}'
 

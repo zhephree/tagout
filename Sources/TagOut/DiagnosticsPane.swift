@@ -5,6 +5,7 @@ import AppKit
 
 struct DiagnosticsPane: View {
   @ObservedObject var store: RepoStore
+  var openRunnerSetup: () -> Void
   @State private var logTail = ""
   @State private var lastSleepReason = "unknown"
   @State private var lidState = "unknown"
@@ -112,11 +113,13 @@ struct DiagnosticsPane: View {
       SettingsCard {
         CardRow {
           VStack(alignment: .leading, spacing: 10) {
-            Text("Setup path: set the runner host, add folders, then close the lid mid-turn.")
+            Text("Set up a runner, add folders, then close the lid mid-turn.")
               .font(.system(size: 13))
               .foregroundStyle(Theme.textSecondary)
               .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
+              Button("Runner setup…") { openRunnerSetup() }
+                .buttonStyle(PillButtonStyle(kind: .primary))
               Button("Open README…") { openREADME() }
                 .buttonStyle(PillButtonStyle(kind: .secondary))
               Button("Reveal log folder") { revealLogs() }
