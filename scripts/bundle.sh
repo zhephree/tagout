@@ -12,6 +12,8 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift build -c release 
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/TagOut "$APP/Contents/MacOS/TagOut"
 cp assets/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns" 2>/dev/null || true
+cp -R runner "$APP/Contents/Resources/runner"
+chmod +x "$APP/Contents/Resources/runner/"*.sh
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

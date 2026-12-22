@@ -5,11 +5,12 @@ import AppKit
 // System light/dark; sidebar with search + icon tiles, grouped rounded panels.
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-  case general, repositories, sync, notifications, diagnostics
+  case general, runner, repositories, sync, notifications, diagnostics
   var id: String { rawValue }
   var title: String {
     switch self {
     case .general: return "General"
+    case .runner: return "Runner"
     case .repositories: return "Repositories"
     case .sync: return "Sync"
     case .notifications: return "Notifications"
@@ -19,6 +20,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
   var icon: String {
     switch self {
     case .general: return "gearshape.fill"
+    case .runner: return "server.rack"
     case .repositories: return "folder.fill"
     case .sync: return "arrow.left.arrow.right"
     case .notifications: return "bell.fill"
@@ -28,6 +30,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
   var tile: [Color] {
     switch self {
     case .general: return TilePalette.general
+    case .runner: return TilePalette.runner
     case .repositories: return TilePalette.repositories
     case .sync: return TilePalette.sync
     case .notifications: return TilePalette.notifications
@@ -38,6 +41,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     switch self {
     case .general:
       return ["runner", "host", "ssh", "connection", "test", "trigger", "sleep", "lid", "login", "launch", "battery", "guard", "defaults"]
+    case .runner:
+      return ["runner", "setup", "install", "wizard", "server", "tailscale", "docker", "ssh", "linux", "debian", "ubuntu", "fedora", "rhel", "systemd", "credentials", "auth"]
     case .repositories:
       return ["repo", "repos", "folder", "folders", "watched", "add", "drop", "drag", "scan", "suggestions", "handoff", "warm", "flame"]
     case .sync:
@@ -97,10 +102,11 @@ struct SettingsView: View {
       Group {
         switch page {
         case .general: GeneralPane(store: store)
+        case .runner: RunnerSetupPane(store: store, openRepositories: { navigate(.repositories) })
         case .repositories: ReposPane(store: store)
         case .sync: SyncPane()
         case .notifications: NotificationsPane()
-        case .diagnostics: DiagnosticsPane(store: store)
+        case .diagnostics: DiagnosticsPane(store: store, openRunnerSetup: { navigate(.runner) })
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

@@ -1,19 +1,22 @@
 services:
   tagout-runner:
-    build: .
+    build:
+      context: .
+      args:
+        TAGOUT_UID: ${TAGOUT_UID:-1002}
     image: tagout-runner:phase1
     container_name: tagout-runner
     restart: unless-stopped
     # Phase 1+2: no published ports. Everything runs over Tailscale SSH
-    # (opencode CLI in the container). Provider keys live on the runner
-    # in /home/tagout/.tagout-runner-env (never committed).
+    # (opencode CLI in the container). Provider keys live on the host user's
+    # ~/.tagout-runner-env (600, never committed).
     env_file:
-      - /home/tagout/.tagout-runner-env
+      - ${TAGOUT_HOST_HOME:-/home/tagout}/.tagout-runner-env
     volumes:
-      - /home/tagout/tagout/repos:/home/tagout/tagout/repos
+      - ${TAGOUT_HOST_HOME:-/home/tagout}/tagout/repos:/home/tagout/tagout/repos
       # Session-tree exports staged here by the Mac (bind-mounted so the
       # container imports them directly — no docker cp).
-      - /home/tagout/tagout/staging:/home/tagout/tagout/staging
+      - ${TAGOUT_HOST_HOME:-/home/tagout}/tagout/staging:/home/tagout/tagout/staging
       - tagout-sessions:/home/tagout/.local/share/opencode
     # Phase 1: no published ports. TagOut reaches the runner over
     # Tailscale SSH (docker exec / rsync) from the Mac.
@@ -23,19 +26,23 @@ services:
     # reachable on tailscale0 ONLY. No `ports:` — nothing on LAN/public.
     # Shares the repos + sessions volumes, so the app sees the same
     # projects and sessions as the CLI path.
-    build: .
+    build:
+      context: .
+      args:
+        TAGOUT_UID: ${TAGOUT_UID:-1002}
     image: tagout-runner:phase1
     container_name: tagout-serve
+    profiles: ["phone"]
     restart: unless-stopped
     network_mode: host
     user: tagout
     env_file:
-      - /home/tagout/.tagout-runner-env
-      - /home/tagout/.tagout-serve-env
+      - ${TAGOUT_HOST_HOME:-/home/tagout}/.tagout-runner-env
+      - ${TAGOUT_HOST_HOME:-/home/tagout}/.tagout-serve-env
     # Repos are a host bind mount (~/tagout/repos), so the Mac's rsync
     # writes straight into the dir the container sees — no docker cp.
     volumes:
-      - /home/tagout/tagout/repos:/home/tagout/tagout/repos
+      - ${TAGOUT_HOST_HOME:-/home/tagout}/tagout/repos:/home/tagout/tagout/repos
       - tagout-sessions:/home/tagout/.local/share/opencode
     command: ["opencode", "serve", "--hostname", "0.0.0.0", "--port", "4096"]
 

@@ -66,6 +66,7 @@ enum Theme {
 enum TilePalette {
   static let tagout = [Color(hex: 0xE0523B), Color(hex: 0xA32A18)]
   static let general = [Color(hex: 0x9AA0A8), Color(hex: 0x6B717B)]
+  static let runner = [Color(hex: 0x35C6D4), Color(hex: 0x1B8A9E)]
   static let repositories = [Color(hex: 0x4FA3FF), Color(hex: 0x2E6FE6)]
   static let sync = [Color(hex: 0x4ED27A), Color(hex: 0x1DA555)]
   static let notifications = [Color(hex: 0xFF8A65), Color(hex: 0xEE463C)]
