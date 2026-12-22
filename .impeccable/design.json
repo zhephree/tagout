@@ -1,1 +1,726 @@
-{"ground": "#23262b", "panel": "#2a2e34", "seam": "#3a3f46", "ink": "#dde1e6", "inkDim": "#9aa3ad", "inkFaint": "#929aa4", "action": "#7fb4ff", "ok": "#7fd48a", "warn": "#e5b567", "bad": "#ff8a7a", "world": "graphite-console", "seed": "seed:53eba7cadc2976a7"}
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-22T17:28:11Z",
+  "title": "Design System: TagOut",
+  "extensions": {
+    "world": "native-macos-settings",
+    "scope": "Settings window (five panes). MenuBarStyle.swift menu-bar extra still uses the retired dark Graphite Console palette and is out of scope.",
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "light-dark(#F2F2F5, #1C1C1E)",
+        "tonalRamp": [
+          "#0C0B0B",
+          "#282626",
+          "#474445",
+          "#686566",
+          "#8B8889",
+          "#AFADAE",
+          "#D2D0D1",
+          "#EFEEEE"
+        ]
+      },
+      "sidebar": {
+        "role": "neutral",
+        "displayName": "Rail",
+        "canonical": "light-dark(#E8E8EC, #2B2B2E)",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#262628",
+          "#454548",
+          "#666669",
+          "#89898C",
+          "#AEAEB0",
+          "#D1D1D2",
+          "#EEEEEF"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Card",
+        "canonical": "light-dark(#FFFFFF, #28282B)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#AEAEAE",
+          "#D1D1D1",
+          "#EEEEEE"
+        ]
+      },
+      "card-border": {
+        "role": "neutral",
+        "displayName": "Card Hairline",
+        "canonical": "light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.07))",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#AEAEAE",
+          "#D1D1D1",
+          "#EEEEEE"
+        ]
+      },
+      "separator": {
+        "role": "neutral",
+        "displayName": "Row Separator",
+        "canonical": "light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.09))",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#AEAEAE",
+          "#D1D1D1",
+          "#EEEEEE"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "light-dark(#1D1D1F, #F5F5F7)",
+        "tonalRamp": [
+          "#0C0B0B",
+          "#282626",
+          "#474445",
+          "#686566",
+          "#8B8889",
+          "#AFADAE",
+          "#D2D0D1",
+          "#EFEEEE"
+        ]
+      },
+      "text-secondary": {
+        "role": "neutral",
+        "displayName": "Secondary Ink",
+        "canonical": "light-dark(#515154, #A1A1A6)",
+        "tonalRamp": [
+          "#0C0B0B",
+          "#282626",
+          "#474445",
+          "#686566",
+          "#8C8889",
+          "#B0ADAE",
+          "#D2D0D1",
+          "#EFEEEE"
+        ]
+      },
+      "text-tertiary": {
+        "role": "neutral",
+        "displayName": "Tertiary Ink",
+        "canonical": "light-dark(#636366, #97979C)",
+        "tonalRamp": [
+          "#0C0B0B",
+          "#282626",
+          "#474445",
+          "#686566",
+          "#8B8889",
+          "#B0ADAE",
+          "#D2D0D1",
+          "#EFEEEE"
+        ]
+      },
+      "field-fill": {
+        "role": "neutral",
+        "displayName": "Field Surface",
+        "canonical": "light-dark(#EFEFF2, #303034)",
+        "tonalRamp": [
+          "#0C0B0B",
+          "#282626",
+          "#474445",
+          "#686566",
+          "#8B8889",
+          "#AFADAE",
+          "#D2D0D1",
+          "#EFEEEE"
+        ]
+      },
+      "field-border": {
+        "role": "neutral",
+        "displayName": "Field Border",
+        "canonical": "light-dark(rgba(0, 0, 0, 0.10), rgba(255, 255, 255, 0.09))",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#AEAEAE",
+          "#D1D1D1",
+          "#EEEEEE"
+        ]
+      },
+      "control-fill": {
+        "role": "neutral",
+        "displayName": "Control Fill",
+        "canonical": "light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.11))",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#AEAEAE",
+          "#D1D1D1",
+          "#EEEEEE"
+        ]
+      },
+      "control-fill-hover": {
+        "role": "neutral",
+        "displayName": "Control Fill Hover",
+        "canonical": "light-dark(rgba(0, 0, 0, 0.11), rgba(255, 255, 255, 0.17))",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#AEAEAE",
+          "#D1D1D1",
+          "#EEEEEE"
+        ]
+      },
+      "nav-selection": {
+        "role": "neutral",
+        "displayName": "Navigation Selection",
+        "canonical": "light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.11))",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#AEAEAE",
+          "#D1D1D1",
+          "#EEEEEE"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Action Blue",
+        "canonical": "light-dark(#0B63D6, #4DA3FF)",
+        "tonalRamp": [
+          "#00072A",
+          "#002258",
+          "#003F94",
+          "#1660C9",
+          "#3E86F2",
+          "#7CAFFD",
+          "#B7D3FE",
+          "#E5EFFF"
+        ]
+      },
+      "accent-fill": {
+        "role": "primary",
+        "displayName": "Action Blue Fill",
+        "canonical": "light-dark(#0B63D6, #166BE4)",
+        "tonalRamp": [
+          "#00072A",
+          "#002258",
+          "#003F94",
+          "#1660C9",
+          "#3E86F2",
+          "#7CAFFD",
+          "#B7D3FE",
+          "#E5EFFF"
+        ]
+      },
+      "accent-fill-hover": {
+        "role": "primary",
+        "displayName": "Action Blue Fill Hover",
+        "canonical": "light-dark(#0957BE, #1561D6)",
+        "tonalRamp": [
+          "#000827",
+          "#002259",
+          "#024091",
+          "#2262C1",
+          "#4787E9",
+          "#80AFF7",
+          "#B8D3FC",
+          "#E5EFFE"
+        ]
+      },
+      "ok": {
+        "role": "secondary",
+        "displayName": "Reachable Green",
+        "canonical": "light-dark(#1B7F39, #30D158)",
+        "tonalRamp": [
+          "#001101",
+          "#00300D",
+          "#045420",
+          "#22793A",
+          "#4B9E5C",
+          "#86BE8E",
+          "#BBDBBF",
+          "#E7F2E8"
+        ]
+      },
+      "warn": {
+        "role": "secondary",
+        "displayName": "Staged Amber",
+        "canonical": "light-dark(#9B5A00, #FFB340)",
+        "tonalRamp": [
+          "#180600",
+          "#3B1E00",
+          "#663800",
+          "#91560D",
+          "#B7793A",
+          "#D2A479",
+          "#E6CCB4",
+          "#F6EDE4"
+        ]
+      },
+      "destructive": {
+        "role": "secondary",
+        "displayName": "Failed Red",
+        "canonical": "light-dark(#C4271A, #FF6961)",
+        "tonalRamp": [
+          "#220000",
+          "#500000",
+          "#870000",
+          "#B62A1D",
+          "#E05443",
+          "#F48D7D",
+          "#FDC0B6",
+          "#FEE9E5"
+        ]
+      },
+      "destructive-fill": {
+        "role": "secondary",
+        "displayName": "Destructive Wash",
+        "canonical": "light-dark(rgba(255, 59, 48, 0.10), rgba(255, 69, 58, 0.16))",
+        "tonalRamp": [
+          "#220000",
+          "#500000",
+          "#870000",
+          "#B62A1D",
+          "#E05443",
+          "#F48D7D",
+          "#FDC0B6",
+          "#FEE9E5"
+        ]
+      },
+      "brand-red": {
+        "role": "tertiary",
+        "displayName": "LOTO Brand Red",
+        "canonical": "#B5341F",
+        "tonalRamp": [
+          "#200000",
+          "#4F0300",
+          "#821200",
+          "#AD3925",
+          "#D65F49",
+          "#EC9381",
+          "#F7C3B8",
+          "#FDE9E5"
+        ]
+      },
+      "tile-tagout-from": {
+        "role": "tertiary",
+        "displayName": "Tag Tile Highlight",
+        "canonical": "#E0523B",
+        "tonalRamp": [
+          "#210000",
+          "#4F0100",
+          "#830F00",
+          "#B2321F",
+          "#DB5A44",
+          "#F0907E",
+          "#FAC2B6",
+          "#FEE9E5"
+        ]
+      },
+      "tile-tagout-to": {
+        "role": "tertiary",
+        "displayName": "Tag Tile Shadow",
+        "canonical": "#A32A18",
+        "tonalRamp": [
+          "#1F0000",
+          "#4F0300",
+          "#821202",
+          "#AA3C2B",
+          "#D3624E",
+          "#E99584",
+          "#F5C4B9",
+          "#FCEAE6"
+        ]
+      },
+      "tile-general-from": {
+        "role": "neutral",
+        "displayName": "General Tile Highlight",
+        "canonical": "#9AA0A8",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#23272B",
+          "#41454C",
+          "#61676D",
+          "#848A91",
+          "#AAAEB4",
+          "#CFD1D4",
+          "#EEEEF0"
+        ]
+      },
+      "tile-general-to": {
+        "role": "neutral",
+        "displayName": "General Tile Shadow",
+        "canonical": "#6B717B",
+        "tonalRamp": [
+          "#0A0B0E",
+          "#23272D",
+          "#40454E",
+          "#61666F",
+          "#848993",
+          "#AAAEB5",
+          "#CFD1D5",
+          "#EDEEF0"
+        ]
+      },
+      "tile-repositories-from": {
+        "role": "primary",
+        "displayName": "Repositories Tile Highlight",
+        "canonical": "#4FA3FF",
+        "tonalRamp": [
+          "#000A24",
+          "#00264F",
+          "#014582",
+          "#1467B6",
+          "#408CDE",
+          "#7EB2EE",
+          "#B7D4F7",
+          "#E5F0FD"
+        ]
+      },
+      "tile-repositories-to": {
+        "role": "primary",
+        "displayName": "Repositories Tile Shadow",
+        "canonical": "#2E6FE6",
+        "tonalRamp": [
+          "#00062A",
+          "#001D64",
+          "#023B9D",
+          "#245FC9",
+          "#4884F3",
+          "#80AEFE",
+          "#B9D2FE",
+          "#E6EFFE"
+        ]
+      },
+      "tile-sync-from": {
+        "role": "secondary",
+        "displayName": "Sync Tile Highlight",
+        "canonical": "#4ED27A",
+        "tonalRamp": [
+          "#001102",
+          "#003011",
+          "#015426",
+          "#077B3B",
+          "#23A355",
+          "#76C289",
+          "#B4DDBD",
+          "#E4F3E7"
+        ]
+      },
+      "tile-sync-to": {
+        "role": "secondary",
+        "displayName": "Sync Tile Shadow",
+        "canonical": "#1DA555",
+        "tonalRamp": [
+          "#001102",
+          "#003011",
+          "#015426",
+          "#087B3C",
+          "#2FA259",
+          "#79C18C",
+          "#B5DDBE",
+          "#E5F3E7"
+        ]
+      },
+      "tile-notifications-from": {
+        "role": "tertiary",
+        "displayName": "Notifications Tile Highlight",
+        "canonical": "#FF8A65",
+        "tonalRamp": [
+          "#1E0100",
+          "#490F00",
+          "#792401",
+          "#A64321",
+          "#CE6746",
+          "#E59880",
+          "#F3C5B7",
+          "#FBEAE5"
+        ]
+      },
+      "tile-notifications-to": {
+        "role": "tertiary",
+        "displayName": "Notifications Tile Shadow",
+        "canonical": "#EE463C",
+        "tonalRamp": [
+          "#220000",
+          "#500001",
+          "#84070A",
+          "#BA1F1C",
+          "#E54D42",
+          "#F88A7D",
+          "#FDC0B7",
+          "#FFE9E5"
+        ]
+      },
+      "tile-diagnostics-from": {
+        "role": "tertiary",
+        "displayName": "Diagnostics Tile Highlight",
+        "canonical": "#B084FF",
+        "tonalRamp": [
+          "#100224",
+          "#300C5A",
+          "#53258E",
+          "#744AB5",
+          "#976FDD",
+          "#B79DEE",
+          "#D6C8F7",
+          "#F0EBFD"
+        ]
+      },
+      "tile-diagnostics-to": {
+        "role": "tertiary",
+        "displayName": "Diagnostics Tile Shadow",
+        "canonical": "#7847DB",
+        "tonalRamp": [
+          "#0F002A",
+          "#2E0067",
+          "#4F17A1",
+          "#6F44C9",
+          "#916AF2",
+          "#B29CFE",
+          "#D2C9FE",
+          "#EFECFE"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "page-title": {
+        "displayName": "Page title",
+        "purpose": "Single detail-pane title beside the chevron pill."
+      },
+      "section-header": {
+        "displayName": "Section header",
+        "purpose": "Plain sentence-case header above each card."
+      },
+      "app-title": {
+        "displayName": "App title",
+        "purpose": "TagOut identity line in the sidebar."
+      },
+      "sidebar-row": {
+        "displayName": "Sidebar row",
+        "purpose": "Page names beside their gradient icon tiles."
+      },
+      "row-title": {
+        "displayName": "Row title",
+        "purpose": "Label at the start of a card row."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Pane intros, explanations, disclosure labels."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Every capsule pill label."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Row subtitles, helper text, secondary values."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "Footnotes in SF Pro; the sidebar version footer sits at this size in SF Mono tabular."
+      },
+      "badge": {
+        "displayName": "Badge",
+        "purpose": "Monospaced status capsules."
+      },
+      "mono-data": {
+        "displayName": "Mono data",
+        "purpose": "Paths, versions, bundle id, status strings, timestamps."
+      },
+      "mono-log": {
+        "displayName": "Mono log",
+        "purpose": "Sleep/wake log tail and log-path footnote."
+      }
+    },
+    "shadows": [],
+    "motion": [],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Primary Pill Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one filled blue action per view: Test connection, Send test, Request permission, Open System Settings.",
+      "html": "<button class=\"ds-btn-primary\">Test connection</button>",
+      "css": ".ds-btn-primary{color-scheme:light dark;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif;font-size:13px;font-weight:600;line-height:1;color:#fff;background:light-dark(#0B63D6,#166BE4);border:none;border-radius:999px;padding:0 14px;min-height:30px;cursor:pointer;transition:background-color .12s ease,opacity .12s ease}.ds-btn-primary:hover{background:light-dark(#0957BE,#1561D6)}.ds-btn-primary:active{opacity:.75}.ds-btn-primary:disabled{opacity:.45;cursor:default}.ds-btn-primary:focus-visible{outline:2px solid light-dark(#0B63D6,#4DA3FF);outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Pill Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Supporting actions: Add, Add folder…, Scan for active repos, Refresh, Reveal staged snapshots, Previously tested host shortcuts.",
+      "html": "<button class=\"ds-btn-secondary\">Add folder…</button>",
+      "css": ".ds-btn-secondary{color-scheme:light dark;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif;font-size:13px;font-weight:600;line-height:1;color:light-dark(#1D1D1F,#F5F5F7);background:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.11));border:1px solid light-dark(rgba(0,0,0,.06),rgba(255,255,255,.07));border-radius:999px;padding:0 14px;min-height:30px;cursor:pointer;transition:background-color .12s ease,opacity .12s ease}.ds-btn-secondary:hover{background:light-dark(rgba(0,0,0,.11),rgba(255,255,255,.17))}.ds-btn-secondary:active{opacity:.75}.ds-btn-secondary:disabled{opacity:.45;cursor:default}.ds-btn-secondary:focus-visible{outline:2px solid light-dark(#0B63D6,#4DA3FF);outline-offset:2px}"
+    },
+    {
+      "name": "Destructive Pill Button",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Isolated trailing hazard actions (Clear staged, Reset all TagOut settings…) — always confirmed by a native alert.",
+      "html": "<button class=\"ds-btn-destructive\">Clear staged</button>",
+      "css": ".ds-btn-destructive{color-scheme:light dark;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif;font-size:13px;font-weight:600;line-height:1;color:light-dark(#C4271A,#FF6961);background:light-dark(rgba(255,59,48,.10),rgba(255,69,58,.16));border:none;border-radius:999px;padding:0 14px;min-height:30px;cursor:pointer;transition:background-color .12s ease,opacity .12s ease}.ds-btn-destructive:hover{background:light-dark(rgba(255,59,48,.16),rgba(255,69,58,.24))}.ds-btn-destructive:active{opacity:.75}.ds-btn-destructive:focus-visible{outline:2px solid light-dark(#0B63D6,#4DA3FF);outline-offset:2px}"
+    },
+    {
+      "name": "Chrome Field",
+      "kind": "input",
+      "refersTo": "chrome-field",
+      "description": "32pt text field for runner host and exclusion pattern; monospaced when the value is a machine string.",
+      "html": "<input class=\"ds-input-field\" type=\"text\" placeholder=\"homeserver\" aria-label=\"Runner host\">",
+      "css": ".ds-input-field{color-scheme:light dark;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif;font-size:13px;font-weight:500;color:light-dark(#1D1D1F,#F5F5F7);background:light-dark(#EFEFF2,#303034);border:1px solid light-dark(rgba(0,0,0,.10),rgba(255,255,255,.09));border-radius:9px;padding:0 10px;height:32px;width:300px;outline:none;box-sizing:border-box}.ds-input-field::placeholder{color:light-dark(#636366,#97979C)}.ds-input-field:focus{border:1.5px solid light-dark(#0B63D6,#4DA3FF)}"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "search-field",
+      "description": "Sidebar top search field that filters the rail by page title and keywords.",
+      "html": "<label class=\"ds-search\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"><circle cx=\"10.5\" cy=\"10.5\" r=\"7\"></circle><line x1=\"16\" y1=\"16\" x2=\"21\" y2=\"21\"></line></svg><input class=\"ds-search-input\" type=\"text\" placeholder=\"Search Settings\" aria-label=\"Search Settings\"></label>",
+      "css": ".ds-search{color-scheme:light dark;display:flex;align-items:center;gap:6px;height:30px;padding:0 9px;border-radius:8px;background:light-dark(#EFEFF2,#303034);border:1px solid light-dark(rgba(0,0,0,.10),rgba(255,255,255,.09));color:light-dark(#636366,#97979C);box-sizing:border-box;width:196px}.ds-search:focus-within{border:1.5px solid light-dark(#0B63D6,#4DA3FF)}.ds-search-input{flex:1;min-width:0;border:none;outline:none;background:transparent;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif;font-size:13px;color:light-dark(#1D1D1F,#F5F5F7)}.ds-search-input::placeholder{color:light-dark(#636366,#97979C)}"
+    },
+    {
+      "name": "Settings Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "16pt grouped panel holding rows with hairline dividers inset 16pt; flat on the ground tone.",
+      "html": "<section class=\"ds-card\"><div class=\"ds-card-row\"><div class=\"ds-card-title\">Runner host</div><div class=\"ds-card-sub\">Your home server's Tailscale name (e.g. homeserver).</div></div><div class=\"ds-card-divider\"></div><div class=\"ds-card-row\">TagOut shells out over SSH — no ports, no HTTP.</div></section>",
+      "css": ".ds-card{color-scheme:light dark;width:100%;max-width:470px;background:light-dark(#FFFFFF,#28282B);border:1px solid light-dark(rgba(0,0,0,.06),rgba(255,255,255,.07));border-radius:16px;overflow:hidden;box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif}.ds-card-row{padding:10px 16px;font-size:12px;color:light-dark(#515154,#A1A1A6);line-height:16px}.ds-card-title{font-size:14px;font-weight:500;color:light-dark(#1D1D1F,#F5F5F7);margin-bottom:2px;line-height:18px}.ds-card-sub{font-size:12px;color:light-dark(#515154,#A1A1A6)}.ds-card-divider{height:1px;background:light-dark(rgba(0,0,0,.08),rgba(255,255,255,.09));margin-left:16px}"
+    },
+    {
+      "name": "Sidebar Row",
+      "kind": "nav",
+      "refersTo": "sidebar-row-selected",
+      "description": "40pt rail row with a 28pt gradient icon tile; selection is a 10pt rounded translucent fill, never blue.",
+      "html": "<nav class=\"ds-rail\"><button class=\"ds-rail-row ds-rail-row-selected\"><span class=\"ds-tile ds-tile-general\"><svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"#fff\"><path d=\"M12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 0 0 12 8.5zm0-2.5 1.1-2.7 3.3 1 1.5 2.2h2.6A1.5 1.5 0 0 1 22 8v8a1.5 1.5 0 0 1-1.5 1.5h-2.6l-1.5 2.2-3.3 1L12 18l-1.1 2.7-3.3-1-1.5-2.2H3.5A1.5 1.5 0 0 1 2 16V8a1.5 1.5 0 0 1 1.5-1.5h2.6l1.5-2.2 3.3-1L12 6z\"/></svg></span>General</button><button class=\"ds-rail-row\"><span class=\"ds-tile ds-tile-repos\"><svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"#fff\"><path d=\"M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z\"/></svg></span>Repositories</button></nav>",
+      "css": ".ds-rail{color-scheme:light dark;display:flex;flex-direction:column;gap:3px;width:204px;padding:4px 8px;border-radius:12px;background:light-dark(#E8E8EC,#2B2B2E);box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif}.ds-rail-row{display:flex;align-items:center;gap:10px;height:40px;padding:0 8px;border:none;border-radius:10px;background:transparent;color:light-dark(#1D1D1F,#F5F5F7);font-family:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer}.ds-rail-row:hover{background:light-dark(rgba(0,0,0,.042),rgba(255,255,255,.066))}.ds-rail-row-selected,.ds-rail-row-selected:hover{background:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.11))}.ds-rail-row:focus-visible{outline:2px solid light-dark(#0B63D6,#4DA3FF);outline-offset:1px}.ds-tile{width:28px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18);flex:none}.ds-tile-general{background:linear-gradient(135deg,#9AA0A8,#6B717B)}.ds-tile-repos{background:linear-gradient(135deg,#4FA3FF,#2E6FE6)}"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "status-badge",
+      "description": "20pt monospaced capsule tinted at 14% of its state tone (ok, warn, destructive).",
+      "html": "<span class=\"ds-badge\">not found</span>",
+      "css": ".ds-badge{color-scheme:light dark;display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;font-family:ui-monospace,'SF Mono',SFMono-Regular,Menlo,monospace;font-size:11px;font-weight:600;line-height:1;color:light-dark(#C4271A,#FF6961);background:color-mix(in srgb,light-dark(#C4271A,#FF6961) 14%,transparent);white-space:nowrap}"
+    },
+    {
+      "name": "Chevron Pill",
+      "kind": "nav",
+      "refersTo": "chevron-pill",
+      "description": "69×30pt back/forward history capsule split by a 16pt hairline, beside the 22pt page title.",
+      "html": "<div class=\"ds-chevron\"><button aria-label=\"Back\" disabled><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"15 5 8 12 15 19\"></polyline></svg></button><span class=\"ds-chevron-sep\"></span><button aria-label=\"Forward\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"9 5 16 12 9 19\"></polyline></svg></button></div>",
+      "css": ".ds-chevron{color-scheme:light dark;display:inline-flex;align-items:center;height:30px;border-radius:999px;background:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.11));border:1px solid light-dark(rgba(0,0,0,.06),rgba(255,255,255,.07));box-sizing:border-box}.ds-chevron button{width:34px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:none;background:transparent;color:light-dark(#1D1D1F,#F5F5F7);cursor:pointer;border-radius:999px}.ds-chevron button:disabled{color:color-mix(in srgb,light-dark(#636366,#97979C) 45%,transparent);cursor:default}.ds-chevron button:focus-visible{outline:2px solid light-dark(#0B63D6,#4DA3FF);outline-offset:-2px}.ds-chevron-sep{width:1px;height:16px;background:light-dark(rgba(0,0,0,.08),rgba(255,255,255,.09))}"
+    },
+    {
+      "name": "Icon Tile",
+      "kind": "custom",
+      "refersTo": "icon-tile",
+      "description": "32pt TagOut brand tile: rounded 29% square, diagonal gradient, 0.5pt inner white stroke, white SF Symbol at 48%.",
+      "html": "<span class=\"ds-icon-tile\" role=\"img\" aria-label=\"TagOut\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"#fff\"><path d=\"M20.6 13.4 11.6 4.4A2 2 0 0 0 10.2 3.8H5a2 2 0 0 0-2 2v5.2a2 2 0 0 0 .6 1.4l9 9a2 2 0 0 0 2.8 0l5.2-5.2a2 2 0 0 0 0-2.8zM7.5 9A1.5 1.5 0 1 1 9 7.5 1.5 1.5 0 0 1 7.5 9z\"/></svg></span>",
+      "css": ".ds-icon-tile{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#E0523B,#A32A18);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18);flex:none}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Calm Switchboard",
+    "overview": "TagOut's settings window is a native macOS settings app sitting next to Rex and System Settings. It follows the system's own grammar — a rounded rail with gradient icon tiles, a search field above the app's identity, grouped rounded panels on a quiet ground, one capsule action control per view — and adds only what TagOut needs to be legible: a red tag mark, an eight-point lamp for truth, and tabular monospaced figures for paths, versions, counts and logs. The five-stop sidebar is the lid-close ritual in order: General (the runner), Repositories (the folders), Sync (the budget and exclusions), Notifications (the pings), Diagnostics (the log). The rail says where you are; the figures say whether the handoff is real.\n\nLight and dark are both first-class. Every token in the frontmatter is a `light-dark(light, dark)` pair because every surface resolves from one dynamic color definition in `SettingsTheme.swift`; nothing forces a scheme, and there is no preferred appearance. Blue is the only action color: one filled blue pill per view marks the thing to press (Test connection, Send test, Open System Settings, Request permission). LOTO red survives only as the tag mark and as destructive or failed state text; it never becomes an action fill.\n\n**Scope note.** The menu-bar extra in `MenuBarStyle.swift` and `MenuView` is unchanged and still uses the retired dark Graphite Console palette (ground, panel, seam, ink, action, lamps). It is out of scope for this document: do not copy its tokens, small-caps headers, or forced-dark surfaces into settings windows.",
+    "keyCharacteristics": [
+      "System light and dark from one dynamic palette; no forced scheme.",
+      "Grouped white/charcoal cards on a ground surface, one step by tone, never shadow.",
+      "220pt sidebar with a rounded search field, six gradient icon tiles, and a capsule selection.",
+      "One blue pill action per view; neutral pill for everything else; tinted red for destructive.",
+      "Plain semibold section headers over 16pt cards — no small caps, no kickers, no numbered sections.",
+      "Monospaced, tabular figures for paths, versions, counts, status strings, and log tails.",
+      "Flat at rest: 1pt borders, hairline separators, and translucent control fills handle all state."
+    ],
+    "rules": [
+      {
+        "name": "The One Blue Rule",
+        "body": "Blue is action, never decoration. At most one filled primary pill appears in a view; the second action steps down to secondary, and destructive actions always use the tinted red pill. Sidebar selection is never blue.",
+        "section": "colors"
+      },
+      {
+        "name": "The Paired Token Rule",
+        "body": "Every color that can appear in both appearances is defined once as a light/dark pair. Adding a static hex to a settings surface is a bug unless it is the brand red or a tile gradient.",
+        "section": "colors"
+      },
+      {
+        "name": "The Red Tag Rule",
+        "body": "LOTO red marks the product (the tag tile) and warns (destructive, failed). It is never a background for a neutral state and never the selection color.",
+        "section": "colors"
+      },
+      {
+        "name": "The Figure Rule",
+        "body": "Anything a machine produced — paths, versions, counts, bundle ids, status strings, timestamps, log lines — is set in SF Mono, tabular digits for anything that changes in place. Anything a person reads as a label or sentence stays in SF Pro.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence-Case Rule",
+        "body": "Headers are plain sentence-case words (Runner, Trigger, System, Watched folders, Last handoff). No uppercase, no letter-spacing, no numbering, no kicker line above a section.",
+        "section": "typography"
+      },
+      {
+        "name": "The 26pt Gutter Rule",
+        "body": "Every detail pane aligns its header and content to the same 26pt left gutter; only section headers indent 12pt deeper to sit optically on the card's label column.",
+        "section": "layout"
+      },
+      {
+        "name": "The Fold Rule",
+        "body": "General's first screen shows the runner link, the trigger choice, and the System toggles without scrolling. Anything that pushes those below the fold belongs lower in the pane.",
+        "section": "layout"
+      },
+      {
+        "name": "The No-Shadow Rule",
+        "body": "Nothing in Settings casts a shadow. If two surfaces need separating, step the tone, add a 1pt border, or add a hairline divider — never a shadow.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Overlay Rule",
+        "body": "Hover, selection, and secondary controls use translucent control fills that flip with appearance, not hard-coded gray values. Selection is a 10pt rounded fill behind the row, never a left bar or accent tint.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Capsule-Action Rule",
+        "body": "Every standalone button is a capsule, full stop. Rectangular actions, square icon buttons with visible resting fills, and bordered macOS push buttons do not appear in settings; quiet icon-only actions are flat until hover, then take an 8pt fill.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do define every appearance-dependent color as a `light-dark()` pair in the frontmatter and resolve both from one source; test both appearances before calling a surface done.",
+      "Do follow the One Blue Rule: one filled primary pill per view, every other action secondary or quiet, destructives tinted red.",
+      "Do set every machine fact — paths, versions, bundle id, counts, status strings, timestamps, log lines — in SF Mono with tabular digits.",
+      "Do keep section headers as plain 15pt semibold sentence-case words over 16pt cards, with no kicker above them.",
+      "Do use 26pt detail gutters, 16pt between section blocks, 16pt card side padding, and 10pt card row padding.",
+      "Do confirm every destructive action with a native alert and name the recovery in every error line.",
+      "Do use SF Symbols only, one semibold weight, and give every icon-only button a tooltip and accessibility label.",
+      "Do keep a plain-language subtitle on panes that need one, and explain any domain term (session, tag-out, warm) where it appears."
+    ],
+    "donts": [
+      "Don't reuse the legacy dark Graphite Console palette, uppercase tracked panel labels, or forced-dark scheme from the menu-bar extra in settings surfaces.",
+      "Don't put shadows, floating cards, glows, or blur behind any settings surface.",
+      "Don't tint the sidebar selection blue, use a left selection bar, or turn brand red into a button fill.",
+      "Don't use glyph icons, icon fonts, or mixed icon weights in place of SF Symbols.",
+      "Don't use static hex colors for surfaces, text, controls, or state tones outside the brand red and tile gradients.",
+      "Don't invent display faces or decorative type; the native system stack is the whole type system.",
+      "Don't add a second accent color for a pane, or use amber/green/red decoratively outside state meaning.",
+      "Don't dump raw `defaults` commands into the primary flow; they stay as 12pt tertiary footnotes with monospaced text."
+    ]
+  }
+}

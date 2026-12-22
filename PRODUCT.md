@@ -4,7 +4,7 @@
 
 ## Platform
 
-macos (native Swift/SwiftUI menu-bar app, LSUIElement agent bundle. The schema's four values — web/ios/android/adaptive — don't include desktop native; treat TagOut as native-operate by analogy, web tooling does not apply.)
+adaptive (macOS native — Swift/SwiftUI menu-bar agent, LSUIElement bundle following the macOS design language; web tooling does not apply)
 
 ## Users
 
@@ -42,6 +42,8 @@ The handoff that never blocks sleep: a warm, reused Docker runner on the user's 
 ## Brand Commitments
 
 Name TagOut (lockout/tagout metaphor), bundle `com.zhephree.tagout`, LOTO red as the tag accent. Utility-grade, plain-spoken, opinionated copy. No cloud branding, no AI-hype vocabulary.
+
+Settings surfaces sit alongside Rex and macOS System Settings: the native macOS settings idiom (system light and dark, sidebar with icon tiles and search, grouped rounded panels, detail header with chevron pill, native controls) at Rex-level craft, with TagOut's red tag mark and monospaced figures for paths, versions, counts and logs as the only extras. The old graphite-console skin is retired; do not force dark.
 
 ## Evidence on Hand
 
