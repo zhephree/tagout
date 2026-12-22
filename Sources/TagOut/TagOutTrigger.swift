@@ -42,8 +42,20 @@ enum TagOutTrigger {
       runLock.lock(); running = false; runLock.unlock()
       SleepHold.release()
     }
-    SleepHold.take(reason: "TagOut pushing work to runner")
     let defaults = UserDefaults(suiteName: "com.zhephree.tagout") ?? .standard
+    let mode = defaults.string(forKey: "triggerMode") ?? "sleep"
+    let lid = Clamshell.state()
+    SleepWakeLogger.shared.log(
+      "willSleep: mode=\(mode) clamshell=\(lid.map { $0.closed ? "closed" : "open" } ?? "unknown") " +
+      "causesSleep=\(lid.map { $0.causesSleep ? "yes" : "no" } ?? "unknown")"
+    )
+    // Lid-closes-only mode: an idle/menu sleep with the lid open is skipped.
+    // (Clamshell mode never sleeps, so it never reaches here.)
+    if mode == "lid", let lid, !lid.closed {
+      SleepWakeLogger.shared.log("lid-only: sleeping with the lid open — skipped")
+      return
+    }
+    SleepHold.take(reason: "TagOut pushing work to runner")
     let repos = (defaults.string(forKey: "allowlist") ?? "")
       .split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     let warmRepos = (defaults.string(forKey: "warmRepos") ?? "")
@@ -87,6 +99,7 @@ enum TagOutTrigger {
 extension Notification.Name {
   static let tagOutDidFinish = Notification.Name("com.zhephree.tagout.finished")
   static let tagOutDidWake = Notification.Name("com.zhephree.tagout.didWake")
+  static let tagOutWillSleep = Notification.Name("com.zhephree.tagout.willSleep")
 }
 
 /// Don'"'"'t tag out on a dying battery: the runner keeps working but the

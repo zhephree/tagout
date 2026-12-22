@@ -38,10 +38,17 @@ struct TagOutApp: App {
     SleepWakeLogger.shared.onEvent = { event in
       switch event {
       case .willSleep:
+        // Cancel any wake retry that's still waiting on the runner.
+        NotificationCenter.default.post(name: .tagOutWillSleep, object: nil)
         // Deliberately NOT @MainActor: the main runloop may be shutting
         // down. TagOutTrigger does everything off-main.
         Task.detached { await TagOutTrigger.fire() }
       case .didWake:
+        let lid = Clamshell.state()
+        SleepWakeLogger.shared.log(
+          "didWake: clamshell=\(lid.map { $0.closed ? "closed" : "open" } ?? "unknown") " +
+          "lastSleepReason=\(lid?.lastSleepReason ?? "unknown")"
+        )
         // Post instead of touching `store` here: the store captured in
         // App.init can be a discarded StateObject instance (SwiftUI creates
         // its own), so calling it directly silently did nothing on wake.

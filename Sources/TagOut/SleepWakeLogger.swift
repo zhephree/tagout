@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import IOKit
 import IOKit.pwr_mgt
 
 /// Holds a power assertion across tag-out so macOS doesn't suspend us
@@ -38,6 +39,30 @@ enum SleepHold {
       id = 0
       print("[TagOut] sleep assertion released")
     }
+  }
+}
+
+/// Clamshell state from IOPMrootDomain (readable as a normal user, no
+/// entitlements). There is no public notification for lid state changes, so
+/// we read it at sleep/wake to tell a lid-close sleep from an idle/menu one.
+enum Clamshell {
+  /// nil when the clamshell property can't be read.
+  static func state() -> (closed: Bool, causesSleep: Bool, lastSleepReason: String?)? {
+    let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+    guard service != 0 else { return nil }
+    defer { IOObjectRelease(service) }
+    func prop(_ key: String) -> Any? {
+      guard let cf = IORegistryEntryCreateCFProperty(service, key as CFString, kCFAllocatorDefault, 0)?
+        .takeRetainedValue() else { return nil }
+      return cf
+    }
+    func bool(_ key: String) -> Bool? {
+      if let b = prop(key) as? Bool { return b }
+      return (prop(key) as? NSNumber)?.boolValue
+    }
+    guard let closed = bool("AppleClamshellState") else { return nil }
+    let reason = prop("Last Sleep Reason") as? String
+    return (closed, bool("AppleClamshellCausesSleep") ?? false, reason)
   }
 }
 

@@ -182,6 +182,7 @@ struct GeneralPane: View {
   @State private var testing = false
   @State private var loginItem = false
   @State private var knownHosts: [String] = []
+  @State private var triggerMode = "sleep"
 
   private var lamp: Color {
     if testing { return Console.warn }
@@ -234,6 +235,17 @@ struct GeneralPane: View {
             .font(.caption).foregroundStyle(Console.inkDim)
           Text("TagOut shells out over SSH — rsync deltas, session export/import, remote resume. No ports, no HTTP.")
             .font(.caption).foregroundStyle(Console.inkFaint)
+        }
+        ConsolePanel(title: "Trigger") {
+          Picker("Tag out when", selection: $triggerMode) {
+            Text("Any sleep").tag("sleep")
+            Text("Lid closes only").tag("lid")
+          }
+          .pickerStyle(.segmented)
+          .onAppear { triggerMode = store.triggerMode }
+          .onChange(of: triggerMode) { _, v in store.triggerMode = v }
+          Text("Any sleep hands off on idle sleep, menu Sleep, or lid close. Lid closes only skips sleep with the lid open; clamshell mode (external display, Mac awake) never sleeps and isn't detected.")
+            .font(.caption).foregroundStyle(Console.inkDim)
         }
         ConsolePanel(title: "System") {
           Toggle("Open at login", isOn: $loginItem)
@@ -687,6 +699,8 @@ struct NotificationsPane: View {
 struct DiagnosticsPane: View {
   @ObservedObject var store: RepoStore
   @State private var logTail = ""
+  @State private var lastSleepReason = "unknown"
+  @State private var lidState = "unknown"
   @State private var confirmReset = false
   @State private var confirmClear = false
 
@@ -698,6 +712,11 @@ struct DiagnosticsPane: View {
           Text("Logs, staged data, and escape hatches.").font(.caption).foregroundStyle(Console.inkDim)
         }
         ConsolePanel(title: "Sleep/wake log") {
+          HStack {
+            Text("Last sleep").foregroundStyle(Console.inkDim)
+            Spacer()
+            Text("\(lastSleepReason) · lid \(lidState)").font(.caption).foregroundStyle(Console.inkFaint)
+          }
           ScrollView {
             Text(logTail.isEmpty ? "(empty)" : logTail)
               .font(.system(.caption, design: .monospaced))
@@ -762,6 +781,13 @@ struct DiagnosticsPane: View {
   }
 
   private func loadLog() {
+    if let lid = Clamshell.state() {
+      lastSleepReason = lid.lastSleepReason ?? "unknown"
+      lidState = lid.closed ? "closed" : "open"
+    } else {
+      lastSleepReason = "unknown"
+      lidState = "unknown"
+    }
     let url = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
       .appendingPathComponent("Logs/TagOut/sleep-wake.log")
     guard let data = try? Data(contentsOf: url),

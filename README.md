@@ -42,7 +42,13 @@ start a turn, shut the lid.
   ids, so updating a session is delete + import of the whole tree. Once the
   workspace is clean, the local session gets the same "continue exactly
   where you left off" nudge the runner got — skipped on conflicts or while
-  the runner is still working.
+  the runner is still working (in that case tag-in retries every 20s, up to
+  15 min, and pulls + nudges when the runner's turn ends).
+- **Trigger**: `willSleep` / `didWake` — any system sleep by default. General →
+  Trigger → "Lid closes only" reads the clamshell state at sleep and skips
+  lid-open sleeps (clamshell mode never sleeps, so it isn't detected). Each
+  sleep/wake logs the clamshell state; wake logs the last sleep reason
+  (`Clamshell Sleep`, …), also shown in Diagnostics.
 - **Tracking**: OpenCode v2 events via CLI (`session list/export`),
   never process uptime. Multi-repo, queued one at a time.
 
