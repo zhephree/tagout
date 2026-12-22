@@ -269,6 +269,7 @@ private struct SidebarRow: View {
 /// re-asserts the standard title bar on window updates, so re-apply there.
 final class WindowChromeView: NSView {
   private var clearedInitialFocus = false
+  private var raisedForCurrentShowing = false
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
@@ -276,6 +277,7 @@ final class WindowChromeView: NSView {
     apply()
     DispatchQueue.main.async { [weak self, weak w] in
       self?.apply()
+      self?.bringToFrontIfNeeded()
       guard let w, let self, !self.clearedInitialFocus else { return }
       self.clearedInitialFocus = true
       w.makeFirstResponder(nil)
@@ -290,7 +292,25 @@ final class WindowChromeView: NSView {
     )
   }
 
-  @objc private func windowChanged() { apply() }
+  @objc private func windowChanged() {
+    apply()
+    bringToFrontIfNeeded()
+  }
+
+  /// The app is an LSUIElement menu-bar agent, so a window opened from the
+  /// menu bar otherwise lands behind the frontmost app. Activate and raise
+  /// the window whenever it becomes visible.
+  private func bringToFrontIfNeeded() {
+    guard let w = window else { return }
+    guard w.isVisible else {
+      raisedForCurrentShowing = false
+      return
+    }
+    guard !raisedForCurrentShowing else { return }
+    raisedForCurrentShowing = true
+    NSApp.activate(ignoringOtherApps: true)
+    w.makeKeyAndOrderFront(nil)
+  }
 
   private func apply() {
     guard let w = window else { return }
