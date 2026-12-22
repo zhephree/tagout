@@ -133,6 +133,7 @@ struct TagOutApp: App {
 
 struct MenuView: View {
   @ObservedObject var store: RepoStore
+  @Environment(\.openSettings) private var openSettings
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
@@ -169,7 +170,11 @@ struct MenuView: View {
           .buttonStyle(.borderedProminent)
         Button("Tag in now") { store.runTagIn() }
           .disabled(store.isWorking)
-        SettingsLink { Text("Settings…") }
+        Button("Settings…") {
+          openSettings()
+          NSApp.activate(ignoringOtherApps: true)
+        }
+        .keyboardShortcut(",", modifiers: .command)
       }
     }
     .padding()
