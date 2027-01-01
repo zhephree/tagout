@@ -19,9 +19,13 @@ struct TreeSession {
 
 struct RemoteSessionInfo: Decodable {
   struct T: Decodable { var updated: Int64?; var idle: Int64? }
+  struct Location: Decodable { var directory: String? }
   var id: String
   var parentID: String?
   var time: T?
+  var location: Location?
+  var title: String?
+  var outcome: String?
 }
 
 extension SyncEngine {
@@ -140,6 +144,12 @@ extension SyncEngine {
   static func lastSession(for repoPath: String) -> String? {
     let d = UserDefaults(suiteName: "com.zhephree.tagout") ?? .standard
     return (d.dictionary(forKey: "tagSessions") as? [String: String])?[repoPath]
+  }
+
+  static func normalizeDir(_ path: String) -> String {
+    var s = path.trimmingCharacters(in: .whitespacesAndNewlines)
+    while s.count > 1 && s.hasSuffix("/") { s.removeLast() }
+    return s
   }
 
   // MARK: Remote session commands (over ssh, inside the container)
@@ -288,11 +298,39 @@ extension SyncEngine {
       throw ShellError.launchFailed("opencode not on PATH")
     }
     let base = (repoPath as NSString).lastPathComponent
-
     let localAll = try await adapter.allSessions()
-    let (localRoot, localKids) = Self.treeParts(root: root, sessions: localAll)
     let remoteAll = try await remoteSessionList(host: host)
+    let (localRoot, localKids) = Self.treeParts(root: root, sessions: localAll)
     let (remoteRoot, remoteKids) = Self.remoteTreeParts(root: root, sessions: remoteAll)
+
+    var notes: [String] = []
+    if localRoot != nil || remoteRoot != nil {
+      let note = try await reconcileRootTree(
+        repoPath: repoPath, host: host, base: base, root: root,
+        localRoot: localRoot, localKids: localKids,
+        remoteRoot: remoteRoot, remoteKids: remoteKids,
+        adapter: adapter
+      )
+      if !note.isEmpty { notes.append(note) }
+    }
+
+    // Sessions started from the phone/remote server while tagged out are new
+    // roots on the runner, not children of the remembered handoff session, so
+    // the tree walk above never sees them. Pull each root plus its subtree home.
+    let pulled = try await pullRemoteOnlySessions(
+      repoPath: repoPath, host: host, base: base, root: root,
+      localAll: localAll, remoteAll: remoteAll, adapter: adapter
+    )
+    if !pulled.isEmpty { notes.append(pulled) }
+    return notes.joined(separator: " · ")
+  }
+
+  private func reconcileRootTree(
+    repoPath: String, host: String, base: String, root: String,
+    localRoot: HarnessSession?, localKids: [HarnessSession],
+    remoteRoot: RemoteSessionInfo?, remoteKids: [RemoteSessionInfo],
+    adapter: OpenCodeAdapter
+  ) async throws -> String {
     guard localRoot != nil || remoteRoot != nil else { return "" }
 
     func localIdle(_ s: HarnessSession) -> Double { s.idle?.timeIntervalSince1970 ?? 0 }
@@ -394,5 +432,39 @@ extension SyncEngine {
     if addedKids > 0 { bits.append("+\(addedKids) subagents") }
     if bits.isEmpty { bits.append("tree synced (\(mergedKids.count + 1) sessions)") }
     return "session synced: " + bits.joined(separator: ", ")
+  }
+
+  /// Remote root sessions for this repo that have no local copy (e.g. started
+  /// from the phone app while tagged out). Each root and its subtree are pulled
+  /// home so their transcripts come back with their file changes.
+  private func pullRemoteOnlySessions(
+    repoPath: String, host: String, base: String, root: String,
+    localAll: [HarnessSession], remoteAll: [RemoteSessionInfo],
+    adapter: OpenCodeAdapter
+  ) async throws -> String {
+    let repoDir = Self.normalizeDir("\(Self.remoteRepos)/\(base)")
+    let localIDs = Set(localAll.map(\.id))
+    let remoteIDs = Set(remoteAll.map(\.id))
+    let roots = remoteAll.filter { r in
+      guard r.id != root, !localIDs.contains(r.id) else { return false }
+      guard let dir = r.location?.directory, Self.normalizeDir(dir) == repoDir else { return false }
+      if let parent = r.parentID, remoteIDs.contains(parent) { return false }
+      // Skip untitled failed shells (old probe artifacts, not real work).
+      if r.outcome == "failed", (r.title ?? "").isEmpty { return false }
+      return true
+    }
+    guard !roots.isEmpty else { return "" }
+
+    var imported = 0
+    for r in roots {
+      let (rRoot, rKids) = Self.remoteTreeParts(root: r.id, sessions: remoteAll)
+      for part in ([rRoot].compactMap { $0 } + rKids) where !localIDs.contains(part.id) {
+        let data = try await remoteExportSession(host: host, base: base, id: part.id)
+        try await adapter.importSession(data: data, in: repoPath)
+        imported += 1
+      }
+    }
+    guard imported > 0 else { return "" }
+    return "pulled \(imported) remote session\(imported == 1 ? "" : "s")"
   }
 }
