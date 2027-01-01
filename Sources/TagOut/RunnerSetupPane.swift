@@ -33,7 +33,10 @@ struct RunnerSetupPane: View {
           prerequisitesSection(probe)
           tailnetSection(probe)
           installSection(probe)
-          if probe.containerRunning { authSection(probe) }
+          if probe.containerRunning {
+            authSection(probe)
+            developerToolsSection(probe)
+          }
           if probe.ready { readySection }
         }
       }

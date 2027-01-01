@@ -7,6 +7,7 @@ ARG TAGOUT_UID=1002
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
+    gh \
     ripgrep \
     procps \
     rsync \
@@ -40,7 +41,7 @@ RUN set -e; \
     fi
 USER tagout
 WORKDIR /home/tagout
-RUN mkdir -p /home/tagout/tagout/repos /home/tagout/.local/share/opencode \
+RUN mkdir -p /home/tagout/tagout/repos /home/tagout/.local/share/opencode /home/tagout/.config/gh \
   && opencode --version
 
 # Phase 1: keep the warm container up; TagOut triggers resume per repo.

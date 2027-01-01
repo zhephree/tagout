@@ -23,6 +23,8 @@ struct RunnerHostProbe: Equatable, Sendable {
   var containerRunning: Bool
   var opencodeVersion: String
   var authConfigured: Bool
+  var ghInstalled: Bool
+  var ghAuthenticated: Bool
 
   static let supportedIDs: Set<String> = [
     "debian", "ubuntu", "fedora", "rhel", "centos", "rocky", "almalinux",
@@ -78,6 +80,8 @@ struct RunnerHostProbe: Equatable, Sendable {
     containerRunning = flag("container_running")
     opencodeVersion = text("opencode_version")
     authConfigured = flag("auth_configured")
+    ghInstalled = flag("gh_installed")
+    ghAuthenticated = flag("gh_authenticated")
   }
 }
 
@@ -133,6 +137,9 @@ final class RunnerSetupModel: ObservableObject {
 
   var authCommand: String {
     "ssh -t \(target) 'docker exec -it -u tagout tagout-runner opencode auth login opencode-go'"
+  }
+  var ghAuthCommand: String {
+    "ssh -t \(target) 'docker exec -it -u tagout tagout-runner gh auth login --hostname github.com --git-protocol https --web'"
   }
   var tailscaleCommand: String {
     "ssh -t \(target) 'sudo tailscale up'"
