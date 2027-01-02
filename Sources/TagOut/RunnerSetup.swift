@@ -66,6 +66,19 @@ enum RunnerSetupService {
   auth_configured=no
   gh_installed=no
   gh_authenticated=no
+  gh_git_configured=no
+  glab_installed=no
+  glab_authenticated=no
+  tea_installed=no
+  tea_authenticated=no
+  mise_installed=no
+  git_identity_configured=no
+  git_user_name=""
+  git_user_email=""
+  jq_installed=no
+  yq_installed=no
+  fd_installed=no
+  rg_installed=no
   if [ "$docker_usable" = yes ] && docker ps --format '{{.Names}}' 2>/dev/null | grep -qx tagout-runner; then
     container_running=yes
     opencode_version="$(docker exec -u tagout tagout-runner opencode --version 2>/dev/null | head -n1 || true)"
@@ -79,6 +92,34 @@ enum RunnerSetupService {
         gh_authenticated=yes
       fi
     fi
+    gh_cred="$(docker exec -u tagout tagout-runner git config --global --get-regexp '^credential\\..*\\.helper$' 2>/dev/null || true)"
+    if printf '%s\\n' "$gh_cred" | grep -q 'gh auth git-credential'; then
+      gh_git_configured=yes
+    fi
+    git_user_name="$(docker exec -u tagout tagout-runner git config --global user.name 2>/dev/null || true)"
+    git_user_email="$(docker exec -u tagout tagout-runner git config --global user.email 2>/dev/null || true)"
+    if [ -n "$git_user_name" ] && [ -n "$git_user_email" ]; then
+      git_identity_configured=yes
+    fi
+    if docker exec -u tagout tagout-runner glab --version >/dev/null 2>&1; then
+      glab_installed=yes
+      if docker exec -u tagout tagout-runner glab auth status >/dev/null 2>&1; then
+        glab_authenticated=yes
+      fi
+    fi
+    if docker exec -u tagout tagout-runner tea --version >/dev/null 2>&1; then
+      tea_installed=yes
+      if docker exec -u tagout tagout-runner sh -c 'grep -qE "^[[:space:]]*- name:" "$HOME/.config/tea/config.yml"' >/dev/null 2>&1; then
+        tea_authenticated=yes
+      fi
+    fi
+    if docker exec -u tagout tagout-runner mise --version >/dev/null 2>&1; then
+      mise_installed=yes
+    fi
+    if docker exec -u tagout tagout-runner sh -c 'command -v jq >/dev/null 2>&1'; then jq_installed=yes; fi
+    if docker exec -u tagout tagout-runner sh -c 'command -v yq >/dev/null 2>&1'; then yq_installed=yes; fi
+    if docker exec -u tagout tagout-runner sh -c 'command -v fd >/dev/null 2>&1'; then fd_installed=yes; fi
+    if docker exec -u tagout tagout-runner sh -c 'command -v rg >/dev/null 2>&1'; then rg_installed=yes; fi
   fi
   printf 'os_name=%s\\n' "$os_name"
   printf 'os_id=%s\\n' "$os_id"
@@ -102,6 +143,19 @@ enum RunnerSetupService {
   printf 'auth_configured=%s\\n' "$auth_configured"
   printf 'gh_installed=%s\\n' "$gh_installed"
   printf 'gh_authenticated=%s\\n' "$gh_authenticated"
+  printf 'gh_git_configured=%s\\n' "$gh_git_configured"
+  printf 'glab_installed=%s\\n' "$glab_installed"
+  printf 'glab_authenticated=%s\\n' "$glab_authenticated"
+  printf 'tea_installed=%s\\n' "$tea_installed"
+  printf 'tea_authenticated=%s\\n' "$tea_authenticated"
+  printf 'mise_installed=%s\\n' "$mise_installed"
+  printf 'git_identity_configured=%s\\n' "$git_identity_configured"
+  printf 'git_user_name=%s\\n' "$git_user_name"
+  printf 'git_user_email=%s\\n' "$git_user_email"
+  printf 'jq_installed=%s\\n' "$jq_installed"
+  printf 'yq_installed=%s\\n' "$yq_installed"
+  printf 'fd_installed=%s\\n' "$fd_installed"
+  printf 'rg_installed=%s\\n' "$rg_installed"
   """
 
   static func validateHost(_ raw: String) throws -> String {
@@ -187,6 +241,15 @@ enum RunnerSetupService {
     return try runRemote(
       host: host, command: "sudo -n bash \(remote)/deploy-runner.sh", timeout: 600,
       failure: "Could not install the runner."
+    )
+  }
+
+  static func installTool(host: String, tool: RunnerOptionalTool) throws -> String {
+    let remote = try uploadRunner(host: host)
+    defer { _ = try? runRemote(host: host, command: "rm -rf \(remote)", timeout: 15, failure: "") }
+    return try runRemote(
+      host: host, command: "bash \(remote)/install-tool.sh \(tool.rawValue)", timeout: 300,
+      failure: "Could not install \(tool.title)."
     )
   }
 

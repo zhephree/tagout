@@ -19,6 +19,11 @@ services:
       - ${TAGOUT_HOST_HOME:-/home/tagout}/tagout/staging:/home/tagout/tagout/staging
       - tagout-sessions:/home/tagout/.local/share/opencode
       - tagout-gh-config:/home/tagout/.config/gh
+      - tagout-glab-config:/home/tagout/.config/glab-cli
+      - tagout-tea-config:/home/tagout/.config/tea
+      - tagout-mise-data:/home/tagout/.local/share/mise
+      - tagout-mise-config:/home/tagout/.config/mise
+      - tagout-tools:/home/tagout/.local/bin
     # Phase 1: no published ports. TagOut reaches the runner over
     # Tailscale SSH (docker exec / rsync) from the Mac.
   tagout-serve:
@@ -46,8 +51,18 @@ services:
       - ${TAGOUT_HOST_HOME:-/home/tagout}/tagout/repos:/home/tagout/tagout/repos
       - tagout-sessions:/home/tagout/.local/share/opencode
       - tagout-gh-config:/home/tagout/.config/gh
+      - tagout-glab-config:/home/tagout/.config/glab-cli
+      - tagout-tea-config:/home/tagout/.config/tea
+      - tagout-mise-data:/home/tagout/.local/share/mise
+      - tagout-mise-config:/home/tagout/.config/mise
+      - tagout-tools:/home/tagout/.local/bin
     command: ["opencode", "serve", "--hostname", "0.0.0.0", "--port", "4096"]
 
 volumes:
   tagout-sessions:
   tagout-gh-config:
+  tagout-glab-config:
+  tagout-tea-config:
+  tagout-mise-data:
+  tagout-mise-config:
+  tagout-tools:

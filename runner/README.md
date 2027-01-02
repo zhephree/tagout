@@ -98,12 +98,12 @@ ssh <magicdns> "docker exec -u tagout tagout-runner opencode auth list"
 Optional provider env vars live in `~/.tagout-runner-env` on the runner host
 (600, wired into compose), never committed.
 
-## 4c. GitHub CLI
+## 4c. Developer tools
 
-The runner image includes GitHub CLI (`gh`). To authenticate it for project
-sessions, run the command shown in **Settings → Runner → Developer tools**.
-It starts GitHub's device login flow inside the runner. The CLI config is kept
-in a Docker volume, so it survives runner image updates and container rebuilds.
+The runner image includes `gh`, `jq`, `yq`, `fd`, and `rg`. Optional tools
+(`glab`, `tea`, `mise`) install on demand from **Settings → Runner →
+Developer tools** into a persistent `tagout-tools` volume (`~/.local/bin`).
+Tool config volumes keep auth across runner updates and container rebuilds.
 
 ## 5. First handoff rehearsal
 

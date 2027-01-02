@@ -150,62 +150,193 @@ extension RunnerSetupPane {
   func developerToolsSection(_ probe: RunnerHostProbe) -> some View {
     SectionBlock(title: "Developer tools") {
       SettingsCard {
-        CardRow(vertical: 10) {
-          HStack(spacing: 12) {
-            MutedIconTile(
-              symbol: "chevron.left.forwardslash.chevron.right",
-              tint: probe.ghAuthenticated ? Theme.ok : Theme.warn
-            )
-            VStack(alignment: .leading, spacing: 2) {
-              Text("GitHub CLI")
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(Theme.text)
-              Text(ghSummary(probe))
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
-            StatusBadge(
-              text: probe.ghAuthenticated ? "connected" : (probe.ghInstalled ? "sign in" : "missing"),
-              color: probe.ghAuthenticated ? Theme.ok : Theme.warn
-            )
-          }
-        }
-        if probe.ghInstalled && !probe.ghAuthenticated {
-          RowDivider()
-          CardRow(vertical: 10) {
-            VStack(alignment: .leading, spacing: 8) {
-              CommandBox(text: model.ghAuthCommand)
-              Text("Run from your Mac to start GitHub's device login flow inside the runner. Auth config is kept across runner updates.")
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-              HStack {
-                Button("Check again") { runCheck() }
-                  .buttonStyle(PillButtonStyle(kind: .secondary))
-                  .disabled(model.isBusy)
-                Spacer(minLength: 0)
-              }
-            }
-          }
-        } else if !probe.ghInstalled {
-          RowDivider()
-          CardRow(vertical: 10) {
-            Text("Update the runner to add GitHub CLI, then check the server again.")
-              .font(.system(size: 12))
-              .foregroundStyle(Theme.textTertiary)
-              .fixedSize(horizontal: false, vertical: true)
-          }
-        }
+        githubRow(probe)
+        RowDivider()
+        optionalToolRow(.glab, installed: probe.glabInstalled, authenticated: probe.glabAuthenticated, command: model.glabAuthCommand)
+        RowDivider()
+        optionalToolRow(.tea, installed: probe.teaInstalled, authenticated: probe.teaAuthenticated, command: model.teaLoginCommand)
+        RowDivider()
+        optionalToolRow(.mise, installed: probe.miseInstalled, authenticated: nil, command: nil)
+        RowDivider()
+        utilitiesRow(probe)
+        RowDivider()
+        gitRow(probe)
       }
     }
   }
 
-  func ghSummary(_ probe: RunnerHostProbe) -> String {
-    if !probe.ghInstalled { return "Not installed in the runner" }
-    if !probe.ghAuthenticated { return "Installed, but no GitHub account is connected" }
-    return "Installed and authenticated for runner projects"
+  @ViewBuilder
+  func githubRow(_ probe: RunnerHostProbe) -> some View {
+    CardRow(vertical: 10) {
+      HStack(spacing: 12) {
+        MutedIconTile(
+          symbol: "chevron.left.forwardslash.chevron.right",
+          tint: probe.ghAuthenticated ? Theme.ok : (probe.ghInstalled ? Theme.warn : Theme.textSecondary)
+        )
+        VStack(alignment: .leading, spacing: 2) {
+          Text("GitHub CLI")
+            .font(.system(size: 14, weight: .medium))
+            .foregroundStyle(Theme.text)
+          Text(probe.ghAuthenticated ? "Connected" : (probe.ghInstalled ? "Installed" : "Missing"))
+            .font(.system(size: 12))
+            .foregroundStyle(Theme.textSecondary)
+        }
+        Spacer(minLength: 8)
+        StatusBadge(
+          text: probe.ghAuthenticated ? "connected" : (probe.ghInstalled ? "sign in" : "missing"),
+          color: probe.ghAuthenticated ? Theme.ok : Theme.warn
+        )
+      }
+    }
+    if probe.ghInstalled && !probe.ghAuthenticated {
+      RowDivider()
+      CardRow(vertical: 10) {
+        VStack(alignment: .leading, spacing: 8) {
+          CommandBox(text: model.ghAuthCommand)
+          HStack {
+            Button("Check again") { runCheck() }
+              .buttonStyle(PillButtonStyle(kind: .secondary))
+              .disabled(model.isBusy)
+            Spacer(minLength: 0)
+          }
+        }
+      }
+    } else if probe.ghAuthenticated && !probe.ghGitConfigured {
+      RowDivider()
+      CardRow(vertical: 10) {
+        VStack(alignment: .leading, spacing: 8) {
+          CommandBox(text: model.ghSetupGitCommand)
+          HStack {
+            Button("Check again") { runCheck() }
+              .buttonStyle(PillButtonStyle(kind: .secondary))
+              .disabled(model.isBusy)
+            Spacer(minLength: 0)
+          }
+        }
+      }
+    } else if !probe.ghInstalled {
+      RowDivider()
+      CardRow(vertical: 10) {
+        Text("Update the runner to install.")
+          .font(.system(size: 12))
+          .foregroundStyle(Theme.textTertiary)
+      }
+    }
+  }
+
+  @ViewBuilder
+  func optionalToolRow(
+    _ tool: RunnerOptionalTool,
+    installed: Bool,
+    authenticated: Bool?,
+    command: String?
+  ) -> some View {
+    let connected = authenticated == true
+    let tint: Color = installed ? (authenticated == false ? Theme.warn : Theme.ok) : Theme.textSecondary
+    CardRow(vertical: 10) {
+      HStack(spacing: 12) {
+        MutedIconTile(symbol: tool.symbol, tint: tint)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(tool.title)
+            .font(.system(size: 14, weight: .medium))
+            .foregroundStyle(Theme.text)
+          Text(installed ? (connected ? "Connected" : "Installed") : "Optional")
+            .font(.system(size: 12))
+            .foregroundStyle(Theme.textSecondary)
+        }
+        Spacer(minLength: 8)
+        if installed {
+          StatusBadge(
+            text: authenticated == nil ? "installed" : (connected ? "connected" : "sign in"),
+            color: tint
+          )
+        } else {
+          Button(model.busy == .installingTool(tool) ? "Installing…" : "Install") { runInstallTool(tool) }
+            .buttonStyle(PillButtonStyle(kind: .secondary))
+            .disabled(model.isBusy)
+        }
+      }
+    }
+    if installed, authenticated == false, let command {
+      RowDivider()
+      CardRow(vertical: 10) {
+        VStack(alignment: .leading, spacing: 8) {
+          CommandBox(text: command)
+          HStack {
+            Button("Check again") { runCheck() }
+              .buttonStyle(PillButtonStyle(kind: .secondary))
+              .disabled(model.isBusy)
+            Spacer(minLength: 0)
+          }
+        }
+      }
+    } else if !installed && model.busy == .installingTool(tool) {
+      RowDivider()
+      CardRow(vertical: 10) { busyRow(RunnerSetupActivity.installingTool(tool).label) }
+    }
+  }
+
+  func utilitiesRow(_ probe: RunnerHostProbe) -> some View {
+    let missing = probe.missingUtilities
+    return CardRow(vertical: 10) {
+      HStack(spacing: 12) {
+        MutedIconTile(symbol: "terminal", tint: missing.isEmpty ? Theme.ok : Theme.warn)
+        VStack(alignment: .leading, spacing: 2) {
+          Text("CLI utilities")
+            .font(.system(size: 14, weight: .medium))
+            .foregroundStyle(Theme.text)
+          Text(missing.isEmpty ? "jq · yq · fd · rg" : "Missing: \(missing.joined(separator: ", "))")
+            .font(.system(size: 12))
+            .foregroundStyle(Theme.textSecondary)
+        }
+        Spacer(minLength: 8)
+        StatusBadge(text: missing.isEmpty ? "ready" : "update", color: missing.isEmpty ? Theme.ok : Theme.warn)
+      }
+    }
+  }
+
+  @ViewBuilder
+  func gitRow(_ probe: RunnerHostProbe) -> some View {
+    CardRow(vertical: 10) {
+      HStack(spacing: 12) {
+        MutedIconTile(
+          symbol: "person.crop.circle",
+          tint: probe.gitIdentityConfigured ? Theme.ok : Theme.warn
+        )
+        VStack(alignment: .leading, spacing: 2) {
+          Text("Git identity")
+            .font(.system(size: 14, weight: .medium))
+            .foregroundStyle(Theme.text)
+          Text(probe.gitIdentityConfigured
+            ? "\(probe.gitUserName) <\(probe.gitUserEmail)>"
+            : "Not set")
+            .font(.system(size: 12))
+            .foregroundStyle(Theme.textSecondary)
+            .lineLimit(1)
+            .truncationMode(.middle)
+        }
+        Spacer(minLength: 8)
+        StatusBadge(
+          text: probe.gitIdentityConfigured ? "ready" : "not set",
+          color: probe.gitIdentityConfigured ? Theme.ok : Theme.warn
+        )
+      }
+    }
+    if !probe.gitIdentityConfigured {
+      RowDivider()
+      CardRow(vertical: 10) {
+        VStack(alignment: .leading, spacing: 8) {
+          CommandBox(text: model.gitNameCommand)
+          CommandBox(text: model.gitEmailCommand)
+          HStack {
+            Button("Check again") { runCheck() }
+              .buttonStyle(PillButtonStyle(kind: .secondary))
+              .disabled(model.isBusy)
+            Spacer(minLength: 0)
+          }
+        }
+      }
+    }
   }
 
   // MARK: Ready
