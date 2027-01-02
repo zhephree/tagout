@@ -2,6 +2,29 @@ import Foundation
 
 // MARK: - Runner setup state and model.
 
+enum RunnerOptionalTool: String, Identifiable {
+  case glab
+  case tea
+  case mise
+
+  var id: String { rawValue }
+
+  var title: String {
+    switch self {
+    case .glab: return "GitLab CLI"
+    case .tea: return "Forgejo CLI"
+    case .mise: return "mise"
+    }
+  }
+
+  var symbol: String {
+    switch self {
+    case .glab, .tea: return "chevron.left.forwardslash.chevron.right"
+    case .mise: return "wrench.and.screwdriver"
+    }
+  }
+}
+
 struct RunnerHostProbe: Equatable, Sendable {
   var osName: String
   var osID: String
@@ -25,6 +48,30 @@ struct RunnerHostProbe: Equatable, Sendable {
   var authConfigured: Bool
   var ghInstalled: Bool
   var ghAuthenticated: Bool
+  var ghGitConfigured: Bool
+  var glabInstalled: Bool
+  var glabAuthenticated: Bool
+  var teaInstalled: Bool
+  var teaAuthenticated: Bool
+  var miseInstalled: Bool
+  var gitIdentityConfigured: Bool
+  var gitUserName: String
+  var gitUserEmail: String
+  var jqInstalled: Bool
+  var yqInstalled: Bool
+  var fdInstalled: Bool
+  var rgInstalled: Bool
+
+  var missingUtilities: [String] {
+    var missing: [String] = []
+    if !jqInstalled { missing.append("jq") }
+    if !yqInstalled { missing.append("yq") }
+    if !fdInstalled { missing.append("fd") }
+    if !rgInstalled { missing.append("rg") }
+    return missing
+  }
+
+  var utilitiesReady: Bool { missingUtilities.isEmpty }
 
   static let supportedIDs: Set<String> = [
     "debian", "ubuntu", "fedora", "rhel", "centos", "rocky", "almalinux",
@@ -82,17 +129,32 @@ struct RunnerHostProbe: Equatable, Sendable {
     authConfigured = flag("auth_configured")
     ghInstalled = flag("gh_installed")
     ghAuthenticated = flag("gh_authenticated")
+    ghGitConfigured = flag("gh_git_configured")
+    glabInstalled = flag("glab_installed")
+    glabAuthenticated = flag("glab_authenticated")
+    teaInstalled = flag("tea_installed")
+    teaAuthenticated = flag("tea_authenticated")
+    miseInstalled = flag("mise_installed")
+    gitIdentityConfigured = flag("git_identity_configured")
+    gitUserName = text("git_user_name")
+    gitUserEmail = text("git_user_email")
+    jqInstalled = flag("jq_installed")
+    yqInstalled = flag("yq_installed")
+    fdInstalled = flag("fd_installed")
+    rgInstalled = flag("rg_installed")
   }
 }
 
 enum RunnerSetupActivity: Equatable {
   case preparing
   case installing
+  case installingTool(RunnerOptionalTool)
 
   var label: String {
     switch self {
     case .preparing: return "Installing Tailscale and Docker…"
     case .installing: return "Uploading and building the runner…"
+    case .installingTool(let tool): return "Installing \(tool.title)…"
     }
   }
 }
@@ -140,6 +202,21 @@ final class RunnerSetupModel: ObservableObject {
   }
   var ghAuthCommand: String {
     "ssh -t \(target) 'docker exec -it -u tagout tagout-runner gh auth login --hostname github.com --git-protocol https --web'"
+  }
+  var ghSetupGitCommand: String {
+    "ssh \(target) 'docker exec -u tagout tagout-runner gh auth setup-git'"
+  }
+  var glabAuthCommand: String {
+    "ssh -t \(target) 'docker exec -it -u tagout tagout-runner glab auth login --hostname gitlab.com --web'"
+  }
+  var teaLoginCommand: String {
+    "ssh -t \(target) 'docker exec -it -u tagout tagout-runner tea login add'"
+  }
+  var gitNameCommand: String {
+    "ssh \(target) \"docker exec -u tagout tagout-runner git config --global user.name 'Your Name'\""
+  }
+  var gitEmailCommand: String {
+    "ssh \(target) \"docker exec -u tagout tagout-runner git config --global user.email 'you@example.com'\""
   }
   var tailscaleCommand: String {
     "ssh -t \(target) 'sudo tailscale up'"
@@ -252,6 +329,26 @@ final class RunnerSetupModel: ObservableObject {
       await check()
       if error == nil {
         notice = "Runner deployed. Check the service below."
+      }
+    } catch {
+      busy = nil
+      setError(error)
+    }
+  }
+
+  func installTool(_ tool: RunnerOptionalTool) async {
+    guard busy == nil, !checking, let current = probe, current.containerRunning else { return }
+    do {
+      let target = try RunnerSetupService.validateHost(host)
+      busy = .installingTool(tool)
+      error = nil
+      errorDetail = nil
+      notice = nil
+      _ = try await Task.detached { try RunnerSetupService.installTool(host: target, tool: tool) }.value
+      busy = nil
+      await check()
+      if error == nil {
+        notice = "\(tool.title) installed."
       }
     } catch {
       busy = nil

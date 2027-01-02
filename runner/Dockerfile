@@ -4,17 +4,27 @@ FROM node:22-bookworm-slim
 
 ARG OPENCODE_VERSION=2.4.3
 ARG TAGOUT_UID=1002
+ARG YQ_VERSION=v4.55.1
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     gh \
     ripgrep \
+    jq \
+    fd-find \
     procps \
     rsync \
     openssh-client \
     curl \
     ca-certificates \
+  && ln -sf /usr/bin/fdfind /usr/local/bin/fd \
   && rm -rf /var/lib/apt/lists/*
+
+RUN arch="$(dpkg --print-architecture)"; \
+    case "$arch" in amd64) yq_arch=amd64 ;; arm64) yq_arch=arm64 ;; *) echo "unsupported arch: $arch" >&2; exit 1 ;; esac; \
+    curl -fsSL "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_${yq_arch}" -o /usr/local/bin/yq \
+    && chmod 755 /usr/local/bin/yq \
+    && yq --version
 
 # opencode v2 lives on the install-script/Homebrew channel, not npm
 # (npm `opencode-ai` only has 1.x). Pin to the Mac-validated version.
@@ -41,7 +51,15 @@ RUN set -e; \
     fi
 USER tagout
 WORKDIR /home/tagout
-RUN mkdir -p /home/tagout/tagout/repos /home/tagout/.local/share/opencode /home/tagout/.config/gh \
+ENV PATH="/home/tagout/.local/bin:${PATH}"
+RUN mkdir -p /home/tagout/tagout/repos /home/tagout/.local/share/opencode \
+    /home/tagout/.local/bin \
+    /home/tagout/.config/gh \
+    /home/tagout/.config/glab-cli \
+    /home/tagout/.config/tea \
+    /home/tagout/.config/mise \
+    /home/tagout/.local/share/mise \
+    /home/tagout/.cache/mise \
   && opencode --version
 
 # Phase 1: keep the warm container up; TagOut triggers resume per repo.

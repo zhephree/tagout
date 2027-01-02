@@ -196,6 +196,13 @@ struct RunnerSetupPane: View {
       if model.probe != nil { store.runnerHost = model.host }
     }
   }
+
+  func runInstallTool(_ tool: RunnerOptionalTool) {
+    Task {
+      await model.installTool(tool)
+      if model.probe != nil { store.runnerHost = model.host }
+    }
+  }
 }
 
 struct CommandBox: View {
