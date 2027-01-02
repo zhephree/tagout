@@ -18,6 +18,7 @@ services:
       # container imports them directly — no docker cp).
       - ${TAGOUT_HOST_HOME:-/home/tagout}/tagout/staging:/home/tagout/tagout/staging
       - tagout-sessions:/home/tagout/.local/share/opencode
+      - tagout-gh-config:/home/tagout/.config/gh
     # Phase 1: no published ports. TagOut reaches the runner over
     # Tailscale SSH (docker exec / rsync) from the Mac.
   tagout-serve:
@@ -44,7 +45,9 @@ services:
     volumes:
       - ${TAGOUT_HOST_HOME:-/home/tagout}/tagout/repos:/home/tagout/tagout/repos
       - tagout-sessions:/home/tagout/.local/share/opencode
+      - tagout-gh-config:/home/tagout/.config/gh
     command: ["opencode", "serve", "--hostname", "0.0.0.0", "--port", "4096"]
 
 volumes:
   tagout-sessions:
+  tagout-gh-config:

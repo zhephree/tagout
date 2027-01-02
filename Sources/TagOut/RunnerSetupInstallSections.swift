@@ -145,6 +145,69 @@ extension RunnerSetupPane {
     }
   }
 
+  // MARK: Developer tools
+
+  func developerToolsSection(_ probe: RunnerHostProbe) -> some View {
+    SectionBlock(title: "Developer tools") {
+      SettingsCard {
+        CardRow(vertical: 10) {
+          HStack(spacing: 12) {
+            MutedIconTile(
+              symbol: "chevron.left.forwardslash.chevron.right",
+              tint: probe.ghAuthenticated ? Theme.ok : Theme.warn
+            )
+            VStack(alignment: .leading, spacing: 2) {
+              Text("GitHub CLI")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Theme.text)
+              Text(ghSummary(probe))
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            StatusBadge(
+              text: probe.ghAuthenticated ? "connected" : (probe.ghInstalled ? "sign in" : "missing"),
+              color: probe.ghAuthenticated ? Theme.ok : Theme.warn
+            )
+          }
+        }
+        if probe.ghInstalled && !probe.ghAuthenticated {
+          RowDivider()
+          CardRow(vertical: 10) {
+            VStack(alignment: .leading, spacing: 8) {
+              CommandBox(text: model.ghAuthCommand)
+              Text("Run from your Mac to start GitHub's device login flow inside the runner. Auth config is kept across runner updates.")
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+              HStack {
+                Button("Check again") { runCheck() }
+                  .buttonStyle(PillButtonStyle(kind: .secondary))
+                  .disabled(model.isBusy)
+                Spacer(minLength: 0)
+              }
+            }
+          }
+        } else if !probe.ghInstalled {
+          RowDivider()
+          CardRow(vertical: 10) {
+            Text("Update the runner to add GitHub CLI, then check the server again.")
+              .font(.system(size: 12))
+              .foregroundStyle(Theme.textTertiary)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+        }
+      }
+    }
+  }
+
+  func ghSummary(_ probe: RunnerHostProbe) -> String {
+    if !probe.ghInstalled { return "Not installed in the runner" }
+    if !probe.ghAuthenticated { return "Installed, but no GitHub account is connected" }
+    return "Installed and authenticated for runner projects"
+  }
+
   // MARK: Ready
 
   var readySection: some View {

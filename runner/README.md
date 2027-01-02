@@ -98,6 +98,13 @@ ssh <magicdns> "docker exec -u tagout tagout-runner opencode auth list"
 Optional provider env vars live in `~/.tagout-runner-env` on the runner host
 (600, wired into compose), never committed.
 
+## 4c. GitHub CLI
+
+The runner image includes GitHub CLI (`gh`). To authenticate it for project
+sessions, run the command shown in **Settings → Runner → Developer tools**.
+It starts GitHub's device login flow inside the runner. The CLI config is kept
+in a Docker volume, so it survives runner image updates and container rebuilds.
+
 ## 5. First handoff rehearsal
 
 On your Mac, in a test repo with an active session:

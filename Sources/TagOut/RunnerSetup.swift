@@ -64,12 +64,20 @@ enum RunnerSetupService {
   container_running=no
   opencode_version=""
   auth_configured=no
+  gh_installed=no
+  gh_authenticated=no
   if [ "$docker_usable" = yes ] && docker ps --format '{{.Names}}' 2>/dev/null | grep -qx tagout-runner; then
     container_running=yes
     opencode_version="$(docker exec -u tagout tagout-runner opencode --version 2>/dev/null | head -n1 || true)"
     auth="$(docker exec -u tagout tagout-runner opencode auth list 2>/dev/null || true)"
     if printf '%s\\n' "$auth" | grep -Eqi 'stored|environment'; then
       auth_configured=yes
+    fi
+    if docker exec -u tagout tagout-runner gh --version >/dev/null 2>&1; then
+      gh_installed=yes
+      if docker exec -u tagout tagout-runner gh auth status >/dev/null 2>&1; then
+        gh_authenticated=yes
+      fi
     fi
   fi
   printf 'os_name=%s\\n' "$os_name"
@@ -92,6 +100,8 @@ enum RunnerSetupService {
   printf 'container_running=%s\\n' "$container_running"
   printf 'opencode_version=%s\\n' "$opencode_version"
   printf 'auth_configured=%s\\n' "$auth_configured"
+  printf 'gh_installed=%s\\n' "$gh_installed"
+  printf 'gh_authenticated=%s\\n' "$gh_authenticated"
   """
 
   static func validateHost(_ raw: String) throws -> String {
